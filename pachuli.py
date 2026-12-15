@@ -12,15 +12,23 @@ CLI (Operation -S/-R/-Q + stapelbare Modifikatoren, z.B. -Ss, -Syu, -Rns).
 
 from __future__ import annotations
 
+import array
+import atexit
 import configparser
 import json
 import os
 import re
+import select
 import shlex
 import shutil
+import signal
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "2.1.4"
+VERSION = "2.2.0"
 AUR_ADDR = "https://aur.archlinux.org"
 DEFAULT_BUILD_DIR = Path(
     os.environ.get("PACHULI_BUILDDIR", Path.home() / ".cache" / "pachuli" / "builds")
@@ -226,7 +234,7 @@ def load_config() -> dict:
     if "pachuli" not in parser:
         return cfg
     section = parser["pachuli"]
-    for key in ("auronly", "noconfirm", "noview", "gui", "debug", "quiet", "devel", "cleanbuild"):
+    for key in ("auronly", "noconfirm", "noview", "gui", "debug", "quiet", "devel", "cleanbuild", "session"):
         if key in section:
             try:
                 cfg[key] = section.getboolean(key)
@@ -248,6 +256,9 @@ class Options:
     quiet: bool = False
     devel: bool = False
     cleanbuild: bool = False
+    # Mit -g/--gui: EINE Authentifizierung pro Lauf (Rechte-Sitzung, siehe
+    # unten). --no-session schaltet das ab (dann pkexec pro Befehl).
+    session: bool = True
     builddir: Path = field(default_factory=lambda: DEFAULT_BUILD_DIR)
     refresh: int = 0  # 0 = kein Sync (-Su), 1 = -Sy, 2+ = -Syy (erzwungen)
 
@@ -273,8 +284,643 @@ class Options:
 # Privilegien-Eskalation
 # --------------------------------------------------------------------------
 
+# --------------------------------------------------------------------------
+# Rechte-Sitzung: EINE Authentifizierung pro Lauf (nur mit -g/--gui)
+# --------------------------------------------------------------------------
+#
+# Problem: Bei einem AUR-Update gab es viele Passwortabfragen. Jeder
+# `pkexec`-Aufruf ist ein eigener Polkit-Vorgang, und Polkits "Merken"
+# (auth_admin_keep) gilt nur pro aufrufendem PROZESS und nur ein paar
+# Minuten. pachuli selbst, jeder einzelne makepkg-Lauf (installiert fehlende
+# Abhängigkeiten über PACMAN_AUTH und räumt sie mit -r wieder weg) und jeder
+# `pacman -U` waren dadurch jeweils eigene Prozesse - und lange Builds
+# lassen die paar Minuten ohnehin verstreichen.
+#
+# Lösung: pachuli startet beim ersten Bedarf EINEN kleinen Root-Helfer
+# (`pkexec python3 pachuli --session-helper ...`, also genau eine Abfrage).
+# Alle weiteren Root-Befehle dieses Laufs - die eigenen von pachuli UND die
+# von makepkg (über ein temporäres makepkg.conf mit PACMAN_AUTH) - gehen über
+# einen Unix-Socket an diesen Helfer. Terminal (stdin/stdout/stderr) wird
+# per SCM_RIGHTS durchgereicht, Rückfragen und Fortschrittsanzeige von
+# pacman funktionieren also unverändert.
+#
+# Sicherheit (der Helfer läuft als root, daher bewusst eng):
+#   - Der lauschende Socket wird vom Nutzer in einem 0700-Verzeichnis
+#     angelegt und dem Helfer als stdin vererbt; der Helfer legt selbst
+#     nichts im Dateisystem an.
+#   - Verbindungen werden nur akzeptiert, wenn UID und Prozess-Abstammung
+#     (SO_PEERCRED + /proc) stimmen: pachuli selbst bzw. dessen direkte
+#     Kinder dürfen `pacman` (beliebige Argumente) und `rm -rf` auf
+#     verwaiste download-*-Verzeichnisse im pacman-Cache. Ein Aufruf aus
+#     makepkg heraus darf NUR Abhängigkeiten installieren/entfernen
+#     (`pacman -S/-R` mit gültigen Paketnamen) - nie `pacman -U` auf
+#     beliebige Dateien. Damit kann ein PKGBUILD (build() & Co. laufen als
+#     Nachfahre von makepkg) die Sitzung nicht für Root-Rechte missbrauchen.
+#   - Abgelehnte Anfragen fallen auf den klassischen, sichtbaren
+#     pkexec-Dialog zurück - nie still auf "erlaubt".
+#   - Der Helfer beendet sich, sobald pachuli endet (Prozess-Startzeit wird
+#     geprüft) und läuft nur, wenn pachuli root gehört und nicht
+#     schreibbar ist (sonst würde pkexec Nutzercode als root starten).
+
+SESSION_ENV = "PACHULI_SESSION_SOCK"
+_SESSION_BIN_DIR = "/usr/bin"
+_SESSION_PATH = "/usr/local/sbin:/usr/local/bin:/usr/bin"
+_SESSION_ENV_PASSTHROUGH = (
+    "LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LC_CTYPE", "LC_TIME",
+    "LC_NUMERIC", "LC_COLLATE", "TERM", "COLORTERM", "NO_COLOR",
+    "http_proxy", "https_proxy", "ftp_proxy", "no_proxy", "all_proxy",
+    "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "NO_PROXY", "ALL_PROXY",
+)
+_SESSION_PKG_RE = re.compile(
+    r"^(?:[A-Za-z0-9._+-]+/)?[A-Za-z0-9@._+-]+(?:(?:<=|>=|=|<|>)[A-Za-z0-9:._+~-]+)?$"
+)
+_SESSION_OP_RE = re.compile(r"^-(?:S|R[ns]{0,2})$")
+_SESSION_LONG_OPTS = {"--asdeps", "--asexplicit", "--needed", "--noconfirm", "--noprogressbar"}
+_SESSION_COLOR = {"auto", "always", "never"}
+
+
+class _SessionDenied(Exception):
+    """Die Rechte-Sitzung hat den Befehl nicht ausgeführt (abgelehnt oder
+    nicht erreichbar) - der Aufrufer nimmt den klassischen pkexec-Weg."""
+
+
+# -- /proc-Helfer ----------------------------------------------------------
+
+def _proc_stat_fields(pid: int) -> list[str] | None:
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return None
+    fields = raw.rpartition(")")[2].split()   # ab Feld 3 (state)
+    return fields if len(fields) > 19 else None
+
+
+def _proc_ppid(pid: int) -> int | None:
+    f = _proc_stat_fields(pid)
+    return int(f[1]) if f else None
+
+
+def _proc_starttime(pid: int) -> int | None:
+    f = _proc_stat_fields(pid)
+    return int(f[19]) if f else None
+
+
+def _proc_cmdline(pid: int) -> list[str]:
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return []
+    return [a.decode(errors="replace") for a in raw.split(b"\0") if a]
+
+
+# -- Helfer-Seite (läuft als root) --------------------------------------
+
+def _session_peer_kind(pid: int, owner_pid: int) -> str | None:
+    """'owner' = pachuli selbst, 'direct' = direktes Kind von pachuli,
+    'makepkg' = Kind des makepkg-Hauptprozesses (der wiederum direkt von
+    pachuli gestartet wurde), sonst None. Prozesse in build()/package()
+    eines PKGBUILD sind Enkel von makepkg und werden hier nicht erkannt;
+    Befehle aus dem Top-Level-Code eines PKGBUILD sind 'makepkg' und
+    damit auf Abhängigkeits-Befehle beschränkt."""
+    if pid == owner_pid:
+        return "owner"
+    parent = _proc_ppid(pid)
+    if parent is None:
+        return None
+    if parent == owner_pid:
+        return "direct"
+    if _proc_ppid(parent) == owner_pid:
+        if any(os.path.basename(a) == "makepkg" for a in _proc_cmdline(parent)[:3]):
+            return "makepkg"
+    return None
+
+
+def _session_cache_dirs() -> list[str]:
+    try:
+        out = subprocess.run(
+            [f"{_SESSION_BIN_DIR}/pacman-conf", "CacheDir"],
+            capture_output=True, text=True, timeout=5,
+        ).stdout
+        dirs = [os.path.realpath(l.strip()) for l in out.splitlines() if l.strip()]
+        if dirs:
+            return dirs
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ["/var/cache/pacman/pkg"]
+
+
+def _session_validate_dep_cmd(args: list[str]) -> str | None:
+    """Erlaubt aus makepkg heraus nur Abhängigkeits-Installation/-Entfernung."""
+    ops = 0
+    names: list[str] = []
+    after_sep = False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if after_sep or not a.startswith("-"):
+            names.append(a)
+        elif a == "--":
+            after_sep = True
+        elif _SESSION_OP_RE.match(a):
+            ops += 1
+        elif a in _SESSION_LONG_OPTS:
+            pass
+        elif a == "--color":
+            i += 1
+            if i >= len(args) or args[i] not in _SESSION_COLOR:
+                return "ungültiger Wert für --color"
+        elif a.startswith("--color=") and a[len("--color="):] in _SESSION_COLOR:
+            pass
+        else:
+            return f"Option '{a}' ist für Aufrufe aus makepkg nicht erlaubt"
+        i += 1
+    if ops != 1:
+        return "aus makepkg nur genau eine Operation (-S/-R) erlaubt"
+    if not names:
+        return "keine Paketnamen angegeben"
+    for n in names:
+        if not _SESSION_PKG_RE.match(n):
+            return f"Paketname '{n}' ist für Aufrufe aus makepkg nicht erlaubt"
+    return None
+
+
+def _session_validate(argv, kind: str) -> str | None:
+    """None = erlaubt, sonst der Ablehnungsgrund."""
+    if (not isinstance(argv, list) or not argv
+            or not all(isinstance(a, str) and "\0" not in a for a in argv)):
+        return "leere oder ungültige Anfrage"
+    tool = os.path.basename(argv[0])
+    args = argv[1:]
+    trusted = kind in ("owner", "direct")
+    if tool == "pacman":
+        return None if trusted else _session_validate_dep_cmd(args)
+    if tool == "rm" and trusted:
+        if len(args) < 2 or args[0] != "-rf":
+            return "rm nur als 'rm -rf <Pfade>' erlaubt"
+        dirs = _session_cache_dirs()
+        for p in args[1:]:
+            ap = os.path.abspath(p)
+            if (os.path.islink(ap) or os.path.dirname(ap) not in dirs
+                    or not os.path.basename(ap).startswith("download-")):
+                return "rm nur für download-*-Reste im pacman-Cache erlaubt"
+        return None
+    return f"'{tool}' ist in der Rechte-Sitzung nicht erlaubt"
+
+
+def _session_send(conn: socket.socket, obj: dict) -> None:
+    try:
+        conn.sendall(json.dumps(obj).encode() + b"\n")
+    except OSError:
+        pass
+
+
+def _session_recv_request(conn: socket.socket) -> tuple[dict, list[int]]:
+    """Liest eine Anfrage (4-Byte-Länge + JSON) samt mitgeschickter
+    Datei-Deskriptoren (stdin/stdout/stderr des Aufrufers)."""
+    fds: list[int] = []
+    data, ancdata, _flags, _addr = conn.recvmsg(
+        65536, socket.CMSG_SPACE(3 * struct.calcsize("i")), socket.MSG_CMSG_CLOEXEC)
+    for level, typ, payload in ancdata:
+        if level == socket.SOL_SOCKET and typ == socket.SCM_RIGHTS:
+            arr = array.array("i")
+            arr.frombytes(payload[:len(payload) - (len(payload) % arr.itemsize)])
+            fds.extend(arr)
+    try:
+        if len(data) < 4:
+            raise ValueError("Anfrage zu kurz")
+        (length,) = struct.unpack(">I", data[:4])
+        if length > (1 << 22):
+            raise ValueError("Anfrage zu groß")
+        buf = data[4:]
+        while len(buf) < length:
+            chunk = conn.recv(65536)
+            if not chunk:
+                raise ValueError("Verbindung vorzeitig beendet")
+            buf += chunk
+        req = json.loads(buf[:length].decode())
+        if not isinstance(req, dict):
+            raise ValueError("Anfrage ist kein Objekt")
+    except (ValueError, UnicodeDecodeError):
+        for fd in fds:
+            os.close(fd)
+        raise
+    return req, fds
+
+
+def _session_terminate(child: subprocess.Popen) -> None:
+    """Beendet einen laufenden Befehl, dessen Auftraggeber verschwunden ist
+    (erst SIGINT wie Strg+C, dann SIGTERM, zuletzt SIGKILL)."""
+    for sig, wait in ((signal.SIGINT, 5), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(child.pid, sig)
+        except OSError:
+            return
+        try:
+            child.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def _session_serve(conn: socket.socket, owner_pid: int, uid: int,
+                   stop: threading.Event) -> None:
+    fds: list[int] = []
+    try:
+        conn.settimeout(None)
+        pid, peer_uid, _gid = struct.unpack(
+            "3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        try:
+            req, fds = _session_recv_request(conn)
+        except (ValueError, OSError):
+            return
+        kind = _session_peer_kind(pid, owner_pid) if peer_uid == uid else None
+        if kind is None:
+            _session_send(conn, {"denied": "Aufrufer nicht berechtigt"})
+            return
+        op = req.get("op")
+        if op == "ping":
+            _session_send(conn, {"ok": True})
+            return
+        if op == "quit":
+            if kind == "owner":
+                stop.set()
+                _session_send(conn, {"ok": True})
+            else:
+                _session_send(conn, {"denied": "nur pachuli selbst darf beenden"})
+            return
+        if op != "run":
+            _session_send(conn, {"denied": "unbekannte Operation"})
+            return
+
+        argv = req.get("argv")
+        reason = _session_validate(argv, kind)
+        if reason:
+            _session_send(conn, {"denied": reason})
+            return
+        if len(fds) != 3:
+            _session_send(conn, {"denied": "stdin/stdout/stderr fehlen"})
+            return
+        exe = os.path.join(_SESSION_BIN_DIR, os.path.basename(argv[0]))
+        if not os.path.isfile(exe):
+            _session_send(conn, {"denied": f"{exe} nicht gefunden"})
+            return
+
+        env = {"PATH": _SESSION_PATH, "HOME": "/root"}
+        renv = req.get("env")
+        if isinstance(renv, dict):
+            for key in _SESSION_ENV_PASSTHROUGH:
+                val = renv.get(key)
+                if isinstance(val, str) and "\0" not in val:
+                    env[key] = val
+        cwd = req.get("cwd")
+        if not (isinstance(cwd, str) and os.path.isdir(cwd)):
+            cwd = "/"
+
+        try:
+            # Eigene Sitzung: kein SIGTTIN/SIGTSTP durch das Terminal, und
+            # Strg+C trifft nur pachuli (das den Abbruch dann weitergibt).
+            child = subprocess.Popen(
+                [exe, *argv[1:]], stdin=fds[0], stdout=fds[1], stderr=fds[2],
+                cwd=cwd, env=env, start_new_session=True, close_fds=True,
+            )
+        except OSError as exc:
+            _session_send(conn, {"denied": f"Start fehlgeschlagen: {exc}"})
+            return
+        finally:
+            for fd in fds:
+                os.close(fd)
+            fds = []
+
+        rc = None
+        while True:
+            rc = child.poll()
+            if rc is not None:
+                break
+            try:
+                readable, _, _ = select.select([conn], [], [], 0.2)
+            except (OSError, ValueError):
+                readable = [conn]
+            # Lesbar = Auftraggeber hat die Verbindung geschlossen (pachuli
+            # beendet/abgebrochen): laufenden Befehl sauber beenden.
+            if readable or stop.is_set():
+                _session_terminate(child)
+                return
+        _session_send(conn, {"rc": rc if rc >= 0 else 128 - rc})
+    finally:
+        for fd in fds:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            conn.close()
+        except OSError:
+            pass
+
+
+def _session_helper_main(argv: list[str]) -> int:
+    """Einstieg des Root-Helfers: pachuli --session-helper UID PID STARTZEIT
+    (stdin = vom Nutzer angelegter, lauschender Unix-Socket)."""
+    try:
+        uid, owner_pid, owner_start = int(argv[0]), int(argv[1]), int(argv[2])
+    except (IndexError, ValueError):
+        return 2
+    if os.geteuid() != 0 or uid == 0:
+        return 2
+    os.umask(0o077)
+    stop = threading.Event()
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    try:
+        listener = socket.socket(fileno=os.dup(0))
+    except OSError:
+        return 2
+    listener.settimeout(0.5)
+    threads: list[threading.Thread] = []
+    while not stop.is_set():
+        if _proc_starttime(owner_pid) != owner_start:
+            break   # pachuli ist beendet
+        try:
+            conn, _ = listener.accept()
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        t = threading.Thread(target=_session_serve, args=(conn, owner_pid, uid, stop),
+                             daemon=True)
+        t.start()
+        threads = [x for x in threads if x.is_alive()] + [t]
+    stop.set()
+    for t in threads:
+        t.join(timeout=20)
+    return 0
+
+
+# -- Client-Seite (läuft als Nutzer) ------------------------------------
+
+def _session_run(argv: list[str], sock_path: str) -> int:
+    """Führt argv über die Rechte-Sitzung aus; gibt den Exit-Code zurück.
+    Wirft _SessionDenied, wenn der Befehl NICHT ausgeführt wurde."""
+    std_fds = []
+    opened = []
+    for fd in (0, 1, 2):
+        try:
+            os.fstat(fd)
+            std_fds.append(fd)
+        except OSError:
+            nul = os.open(os.devnull, os.O_RDWR)
+            opened.append(nul)
+            std_fds.append(nul)
+    payload = json.dumps({
+        "op": "run", "argv": argv, "cwd": os.getcwd(),
+        "env": {k: os.environ[k] for k in _SESSION_ENV_PASSTHROUGH if k in os.environ},
+    }).encode()
+    data = struct.pack(">I", len(payload)) + payload
+    conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        try:
+            conn.connect(sock_path)
+            sent = conn.sendmsg(
+                [data],
+                [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", std_fds))],
+            )
+            if sent < len(data):
+                conn.sendall(data[sent:])
+        except OSError as exc:
+            raise _SessionDenied(f"Helfer nicht erreichbar: {exc}")
+        buf = b""
+        while b"\n" not in buf:
+            try:
+                chunk = conn.recv(4096)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                if not buf:
+                    return 1   # Helfer während des Befehls verschwunden
+                break
+            buf += chunk
+        try:
+            resp = json.loads(buf.split(b"\n", 1)[0].decode())
+        except ValueError:
+            raise _SessionDenied("ungültige Antwort des Helfers")
+        if "denied" in resp:
+            raise _SessionDenied(str(resp["denied"]))
+        rc = resp.get("rc")
+        return rc if isinstance(rc, int) else 1
+    finally:
+        conn.close()
+        for fd in opened:
+            os.close(fd)
+
+
+def _session_client_main(argv: list[str]) -> int:
+    """pachuli --session-run <befehl ...>: dient makepkg als PACMAN_AUTH."""
+    cmd = argv[1:] if argv and argv[0] == "--" else argv
+    if not cmd:
+        return 2
+    sock = os.environ.get(SESSION_ENV)
+    if sock:
+        try:
+            return _session_run(cmd, sock)
+        except _SessionDenied as exc:
+            print(f"pachuli: Rechte-Sitzung lehnt den Befehl ab ({exc}) - "
+                  f"verwende pkexec", file=sys.stderr)
+    exe = cmd[0] if os.path.isabs(cmd[0]) else (shutil.which(cmd[0]) or cmd[0])
+    os.execvp("pkexec", ["pkexec", exe, *cmd[1:]])
+    return 127
+
+
+class _PrivSession:
+    """Verwaltet den Root-Helfer eines pachuli-Laufs (siehe Kommentar oben)."""
+
+    def __init__(self) -> None:
+        self.state = "idle"   # idle | active | denied | unavailable
+        self.dir: str | None = None
+        self.sock_path: str | None = None
+        self.makepkg_conf: str | None = None
+        self.proc: subprocess.Popen | None = None
+
+    @staticmethod
+    def _root_owned(path: str) -> bool:
+        for p in (path, os.path.dirname(path)):
+            try:
+                st = os.stat(p)
+            except OSError:
+                return False
+            if st.st_uid != 0 or (st.st_mode & 0o022):
+                return False
+        return True
+
+    def _fail(self, state: str, why: str, opts: "Options") -> str:
+        self.state = state
+        if opts.debug or state == "unavailable":
+            msg(f"Rechte-Sitzung nicht verfügbar ({why}) - pkexec wird pro Befehl "
+                f"verwendet", Colors.YELLOW, opts.quiet and not opts.debug)
+        self._cleanup()
+        return state
+
+    def _helper_gone(self, opts: "Options", why: str) -> str:
+        """Der Helfer ist nicht (mehr) erreichbar: Exit-Code von pkexec
+        entscheidet, ob der Nutzer den Dialog abgebrochen/verweigert hat
+        (126/127 -> 'denied', KEIN zweiter Dialog) oder etwas anderes
+        schiefging ('unavailable' -> klassisch pkexec pro Befehl)."""
+        rc = None
+        if self.proc is not None:
+            try:
+                rc = self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+        if rc in (126, 127):
+            print(f"{Colors.RED}error:{Colors.RESET} Authentifizierung abgebrochen "
+                  f"oder verweigert", file=sys.stderr)
+            return self._fail("denied", "abgebrochen", opts)
+        return self._fail("unavailable",
+                          why if rc is None else f"Helfer endete mit Code {rc}", opts)
+
+    def start(self, opts: "Options") -> str:
+        if self.state != "idle":
+            return self.state
+        pkexec = shutil.which("pkexec")
+        script = os.path.realpath(__file__)
+        # Fester Pfad statt versionierter Binärdatei (/usr/bin/python3.12):
+        # nur so greift die Polkit-Aktion mit der freundlichen Meldung.
+        python = "/usr/bin/python3" if os.access("/usr/bin/python3", os.X_OK) \
+            else os.path.realpath(sys.executable)
+        if not pkexec:
+            return self._fail("unavailable", "pkexec fehlt", opts)
+        if not self._root_owned(script):
+            return self._fail("unavailable", f"{script} gehört nicht root", opts)
+        start = _proc_starttime(os.getpid())
+        if start is None:
+            return self._fail("unavailable", "/proc nicht lesbar", opts)
+
+        base = os.environ.get("XDG_RUNTIME_DIR", "")
+        if not (base and os.path.isdir(base) and os.access(base, os.W_OK)):
+            base = tempfile.gettempdir()
+        try:
+            self.dir = tempfile.mkdtemp(prefix="pachuli-session-", dir=base)
+            self.sock_path = os.path.join(self.dir, "helper.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(self.sock_path)
+            os.chmod(self.sock_path, 0o600)
+            listener.listen(16)
+        except OSError as exc:
+            return self._fail("unavailable", str(exc), opts)
+
+        msg("Authentifizierung für diesen Lauf (einmalig)...", Colors.BLUE, opts.quiet)
+        try:
+            self.proc = subprocess.Popen(
+                [pkexec, python, script, "--session-helper",
+                 str(os.getuid()), str(os.getpid()), str(start)],
+                stdin=listener.fileno(), stdout=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            listener.close()
+            return self._fail("unavailable", str(exc), opts)
+        listener.close()   # der Helfer hält seine eigene Kopie
+
+        # Auf "bereit" warten: der Helfer antwortet erst nach erfolgreicher
+        # Authentifizierung. Beendet sich pkexec vorher, wurde abgebrochen.
+        ping = json.dumps({"op": "ping"}).encode()
+        conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            conn.connect(self.sock_path)
+            conn.sendall(struct.pack(">I", len(ping)) + ping)
+            deadline = time.monotonic() + 900
+            while True:
+                if self.proc.poll() is not None:
+                    return self._helper_gone(opts, "Helfer vorzeitig beendet")
+                readable, _, _ = select.select([conn], [], [], 0.3)
+                if readable:
+                    try:
+                        reply = conn.recv(4096)
+                    except OSError:
+                        reply = b""   # Helfer (pkexec) ist weg: Abbruch/Fehler
+                    if b'"ok"' in reply:
+                        break
+                    return self._helper_gone(opts, "keine gültige Antwort des Helfers")
+                if time.monotonic() > deadline:
+                    return self._fail("unavailable", "Zeitüberschreitung", opts)
+        except KeyboardInterrupt:
+            self._cleanup()
+            raise
+        except OSError as exc:
+            return self._helper_gone(opts, str(exc))
+        finally:
+            conn.close()
+
+        # makepkg: PACMAN_AUTH über die Sitzung statt sudo/pkexec pro Aufruf.
+        try:
+            conf = os.path.join(self.dir, "makepkg.conf")
+            with open(conf, "w", encoding="utf-8") as fh:
+                fh.write("# von pachuli erzeugt: PACMAN_AUTH über die Rechte-Sitzung\n")
+                fh.write("source /etc/makepkg.conf\n")
+                fh.write(f"PACMAN_AUTH=({shlex.quote(python)} {shlex.quote(script)} "
+                         f"--session-run)\n")
+            self.makepkg_conf = conf
+        except OSError:
+            self.makepkg_conf = None
+
+        os.environ[SESSION_ENV] = self.sock_path
+        self.state = "active"
+        atexit.register(self.close)
+        if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:
+            # damit atexit (Helfer beenden, Verzeichnis löschen) auch bei
+            # SIGTERM (z.B. Terminal geschlossen) läuft
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        return self.state
+
+    def _cleanup(self) -> None:
+        if self.dir:
+            shutil.rmtree(self.dir, ignore_errors=True)
+        self.dir = self.sock_path = self.makepkg_conf = None
+        os.environ.pop(SESSION_ENV, None)
+
+    def close(self) -> None:
+        if self.state == "active" and self.sock_path:
+            quit_msg = json.dumps({"op": "quit"}).encode()
+            conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                conn.settimeout(3)
+                conn.connect(self.sock_path)
+                conn.sendall(struct.pack(">I", len(quit_msg)) + quit_msg)
+                conn.recv(256)
+            except OSError:
+                pass
+            finally:
+                conn.close()
+            if self.proc is not None:
+                try:
+                    self.proc.wait(timeout=5)
+                except (subprocess.TimeoutExpired, OSError):
+                    pass   # beendet sich ohnehin, sobald pachuli weg ist
+        self.state = "idle" if self.state == "active" else self.state
+        self._cleanup()
+
+
+_SESSION = _PrivSession()
+
+
+def session_wanted(opts: "Options") -> bool:
+    return bool(opts.gui and opts.session and shutil.which("pkexec"))
+
+
 def escalate(cmd: list[str], opts: Options) -> subprocess.CompletedProcess:
-    """Führt cmd mit erhöhten Rechten aus (pkexec/sudo/doas/su als Fallback)."""
+    """Führt cmd mit erhöhten Rechten aus (pkexec/sudo/doas/su als Fallback).
+    Mit --gui läuft alles über die Rechte-Sitzung (eine einzige
+    Authentifizierung pro Lauf), siehe oben."""
+    if session_wanted(opts):
+        state = _SESSION.start(opts)
+        if state == "denied":
+            return subprocess.CompletedProcess(cmd, 126)
+        if state == "active" and _SESSION.sock_path:
+            try:
+                return subprocess.CompletedProcess(cmd, _session_run(cmd, _SESSION.sock_path))
+            except _SessionDenied as exc:
+                if opts.debug:
+                    print(f"# debug: Rechte-Sitzung lehnt ab ({exc}), nutze pkexec",
+                          file=sys.stderr)
     if opts.gui and shutil.which("pkexec"):
         full_cmd = ["pkexec", *cmd]
     elif shutil.which("sudo"):
@@ -637,7 +1283,7 @@ _pachuli() {
     opts="-S -Ss -Su -Syu -Syyu -Si -Sc -Scc -R -Rn -Rns -Q -Qu -Qi -Qii \\
           -Y -Yc \\
           -a --aur-only -v --view -N --noconfirm -g --gui \\
-          -d --debug -q --quiet --devel --cleanbuild --builddir \\
+          -d --debug -q --quiet --devel --cleanbuild --no-session --builddir \\
           --version -h --help"
 
     case "$prev" in
@@ -681,6 +1327,7 @@ _pachuli() {
         '(-q --quiet)'{-q,--quiet}'[Statusmeldungen unterdrücken / bei -Qu nur Zahlen]'
         '--devel[Devel-/VCS-Pakete auf neue Commits prüfen (mit -Su)]'
         '--cleanbuild[Sauberen Build erzwingen (makepkg -C)]'
+        '--no-session[Mit -g: pkexec pro Befehl statt gemeinsamer Rechte-Sitzung]'
         '--builddir[Build-Verzeichnis]:Verzeichnis:_directories'
         '--version[Version anzeigen]'
         '(- *)'{-h,--help}'[Hilfe anzeigen]'
@@ -727,6 +1374,7 @@ complete -c pachuli -s d -l debug -d 'Debug-Ausgabe aktivieren'
 complete -c pachuli -s q -l quiet -d 'Statusmeldungen unterdrücken / bei -Qu nur Zahlen'
 complete -c pachuli -l devel -d 'Devel-/VCS-Pakete auf neue Commits prüfen (mit -Su)'
 complete -c pachuli -l cleanbuild -d 'Sauberen Build erzwingen (makepkg -C)'
+complete -c pachuli -l no-session -d 'Mit -g: pkexec pro Befehl statt gemeinsamer Rechte-Sitzung'
 complete -c pachuli -l builddir -d 'Build-Verzeichnis' -r -a '(__fish_complete_directories)'
 complete -c pachuli -l version -d 'Version anzeigen'
 
@@ -802,6 +1450,16 @@ class Pachuli:
         # Sammel-Update, siehe update()/_install_deferred()):
         # Einträge (Paketbasis, [Paketdateien], Build-Ordner).
         self._deferred: list[tuple[str, list[Path], Path]] = []
+
+    def _ensure_privileges(self) -> bool:
+        """Startet (falls nötig) die Rechte-Sitzung - die EINE Passwort-/
+        Polkit-Abfrage dieses Laufs. False nur, wenn die Authentifizierung
+        abgebrochen oder verweigert wurde; ist keine Sitzung möglich
+        (kein --gui, kein pkexec, ...), gilt der klassische Weg und es
+        wird True zurückgegeben."""
+        if not session_wanted(self.opts):
+            return True
+        return _SESSION.start(self.opts) != "denied"
 
     # -- PKGBUILD ansehen --------------------------------------------------
 
@@ -961,7 +1619,14 @@ class Pachuli:
         self.import_keys(srcinfo["validpgpkeys"])
         self.resolve_deps(srcinfo["depends"] + srcinfo["makedepends"], pkg)
 
+        # Rechte-Sitzung VOR dem Bauen starten: makepkg installiert fehlende
+        # Abhängigkeiten selbst (und entfernt sie mit -r wieder) - über
+        # PACMAN_AUTH, das hier auf die Sitzung zeigt, ohne weitere Abfrage.
+        if not self._ensure_privileges():
+            die(f"Authentifizierung abgebrochen - '{pkg}' wird nicht gebaut")
         makepkg_cmd = ["makepkg", "-scr"]
+        if _SESSION.state == "active" and _SESSION.makepkg_conf:
+            makepkg_cmd += ["--config", _SESSION.makepkg_conf]
         if self.opts.noconfirm:
             # Ohne dies fragt makepkg beim Nachinstallieren fehlender
             # Build-/Laufzeit-Abhängigkeiten interaktiv "Proceed with
@@ -1583,6 +2248,9 @@ class Pachuli:
                 )
             print(f"\n{Colors.BOLD}Packages ({len(upgradable) + len(devel_pkgs)}){Colors.RESET} {names}\n")
             if yesno("Proceed with package upgrade", self.opts.noconfirm):
+                if not self._ensure_privileges():
+                    self.opts.noview = noview_prev
+                    die("Authentifizierung abgebrochen - AUR-Update wird nicht durchgeführt")
                 failed = []
                 # Reihenfolge: Pakete, die eine neuere Version eines anderen
                 # Pakets aus DIESEM Lauf brauchen, kommen erst danach dran;
@@ -1887,6 +2555,39 @@ class Pachuli:
 
     # -- Entfernen --------------------------------------------------
 
+    def install_local(self, files: list[str]) -> None:
+        """Installiert lokale Paketdateien (*.pkg.tar.*) via pacman -U.
+
+        Jede Datei wird vorher mit `pacman -Qp` geprüft (liest nur die
+        Metadaten, braucht keine Rechte), damit nichts Beliebiges mit
+        Root-Rechten an pacman übergeben wird.
+        """
+        paths: list[str] = []
+        for f in files:
+            p = Path(f).expanduser()
+            if not p.is_file():
+                die(f"Datei nicht gefunden: {f}")
+            check = subprocess.run(
+                ["pacman", "-Qp", str(p)], capture_output=True, text=True
+            )
+            if check.returncode != 0:
+                die(f"'{f}' ist kein gültiges Arch-Paket:\n{check.stderr.strip()}")
+            msg(f"Paket: {check.stdout.strip()}", Colors.BLUE, self.opts.quiet)
+            paths.append(str(p.resolve()))
+
+        if not yesno(f"{len(paths)} Paketdatei(en) mit pacman -U installieren",
+                     self.opts.noconfirm):
+            msg("Abgebrochen", quiet=self.opts.quiet)
+            return
+
+        cmd = ["pacman", "-U", *paths]
+        if self.opts.noconfirm:
+            cmd.append("--noconfirm")
+        result = escalate(cmd, self.opts)
+        if result.returncode != 0:
+            raise PachuliError("pacman -U fehlgeschlagen", 1)
+        msg("Installation abgeschlossen", Colors.GREEN, self.opts.quiet)
+
     def remove(self, packages: list[str], purge: bool = False) -> None:
         """Entfernt Pakete via pacman -R (bzw. -Rns bei purge=True).
 
@@ -2108,11 +2809,11 @@ LONG_TO_SHORT = {
     "quiet": "q", "noconfirm": "N",
     "purge": "n", "nosave": "n", "pkgbuild": "p",
 }
-WORD_FLAGS = {"devel", "cleanbuild"}  # nur als --lang-flags verfügbar, kein Kurzbuchstabe
+WORD_FLAGS = {"devel", "cleanbuild", "no-session"}  # nur als --lang-flags verfügbar, kein Kurzbuchstabe
 # 'i' (Info: -Qi/-Qii, -Si) und 'c' (Clean: -Sc/-Scc, -Yc) werden wie 'y'
 # separat gezählt (i_count/c_count), um zwischen einfacher und doppelter
 # Angabe zu unterscheiden (-Qi vs. -Qii, -Sc vs. -Scc) - siehe parse_pachuli_args.
-SHORT_CHARS = set("SRQYsuynagvdqNicp")
+SHORT_CHARS = set("SRQYUsuynagvdqNicp")
 
 USAGE = """usage: pachuli {-S | -R | -Q | -Y} [optionen] [ziel ...]
        pachuli <begriff ...>   (bare-modus, siehe unten)
@@ -2122,6 +2823,7 @@ operationen (genau eine erforderlich, außer im bare-modus):
   -R            Remove: Pakete entfernen
   -Q            Query: Modifikatoren 'u' (Updates) oder 'i'/'ii' (Info)
   -Y            Yay-artige Zusatzfunktionen: nur mit Modifikator 'c' unterstützt
+  -U            Upgrade/Install: lokale Paketdatei(en) (*.pkg.tar.*) installieren
 
 bare-modus (wie 'yay <begriff>'):
   pachuli <begriff ...>   Suche wie -Ss, fragt danach per Nummer(n) ab,
@@ -2138,6 +2840,7 @@ häufige kombinationen:
   -Sp <paket ...>   PKGBUILD anzeigen, ohne zu bauen/installieren
   -Sc               Paket-Cache leeren (nicht mehr installierte Versionen)
   -Scc              Paket-Cache komplett leeren (auch installierte Pakete)
+  -U <datei ...>    lokale Paketdatei(en) installieren (wie pacman -U)
   -R <paket ...>    Paket(e) entfernen
   -Rns <paket ...>  Paket(e) inkl. Konfigurationsdateien entfernen
   -Qu               verfügbare Updates auflisten (name alt -> neu, wie yay -Qu)
@@ -2156,11 +2859,13 @@ modifikatoren:
 weitere optionen:
   -v, --view        PKGBUILD vor dem Bauen ansehen/bearbeiten
   -N, --noconfirm   keine Rückfragen stellen
-  -g, --gui         pkexec statt sudo/doas verwenden
+  -g, --gui         pkexec statt sudo/doas verwenden (eine einzige Authentifizierung
+                    pro Lauf, auch für makepkg - siehe --no-session)
   -d, --debug       Debug-Ausgabe aktivieren
   -q, --quiet       Statusmeldungen unterdrücken
   --devel           VCS-/Devel-Pakete auf neue Commits prüfen (mit -Su)
   --cleanbuild      makepkg mit -C bauen (frischer Build)
+  --no-session      mit -g: pkexec pro Befehl statt einer gemeinsamen Rechte-Sitzung
   --builddir PATH   Build-Verzeichnis festlegen
   --version         Version anzeigen
   -h, --help        diese Hilfe anzeigen
@@ -2174,7 +2879,7 @@ datenbank-refresh (pacman-treu):
 
 @dataclass
 class ParsedArgs:
-    action: str  # "search"|"install"|"update"|"count"|"remove"|"combined"|
+    action: str  # "install_local"|"search"|"install"|"update"|"count"|"remove"|"combined"|
                  # "sync_info"|"query_info"|"clean_cache"|"clean_orphans"
     packages: list[str]
     cli_flags: set  # enthält Kurzbuchstaben (z.B. "a","N",...) und Worte ("devel","cleanbuild")
@@ -2265,7 +2970,7 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
         packages.append(tok)
         i += 1
 
-    operations = cli_flags & {"S", "R", "Q", "Y"}
+    operations = cli_flags & {"S", "R", "Q", "Y", "U"}
     if len(operations) == 0:
         if packages:
             # Bare-Modus, analog zu `yay <begriff>`: Suche + anschließende
@@ -2280,12 +2985,14 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
                 info_level=i_count,
                 clean_level=c_count,
             )
-        die("keine Operation angegeben (-S, -R, -Q oder -Y erforderlich, siehe pachuli --help)")
+        die("keine Operation angegeben (-S, -R, -Q, -Y oder -U erforderlich, siehe pachuli --help)")
     if len(operations) > 1:
-        die("nur eine Operation (-S, -R, -Q oder -Y) darf angegeben werden")
+        die("nur eine Operation (-S, -R, -Q, -Y oder -U) darf angegeben werden")
     operation = operations.pop()
 
-    if operation == "S":
+    if operation == "U":
+        action = "install_local"
+    elif operation == "S":
         modes = []
         if "s" in cli_flags:
             modes.append("s")
@@ -2341,6 +3048,11 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    # Interne Modi der Rechte-Sitzung (nicht für den direkten Aufruf gedacht)
+    if argv and argv[0] == "--session-helper":
+        return _session_helper_main(argv[1:])
+    if argv and argv[0] == "--session-run":
+        return _session_client_main(argv[1:])
     try:
         parsed = parse_pachuli_args(argv)
     except PachuliError as exc:
@@ -2377,6 +3089,8 @@ def main(argv: list[str] | None = None) -> int:
         quiet=resolve("q", "quiet", False),
         devel=resolve("devel", "devel", False),
         cleanbuild=resolve("cleanbuild", "cleanbuild", False),
+        # --no-session > Konfigdatei (session = false) > Standard (an)
+        session=("no-session" not in parsed.cli_flags) and config.get("session", True),
         builddir=builddir,
         refresh=parsed.refresh_level,
     )
@@ -2436,6 +3150,8 @@ def main(argv: list[str] | None = None) -> int:
         elif parsed.action == "get_pkgbuild":
             for pkg in parsed.packages:
                 print(pac.get_pkgbuild_text(pkg))
+        elif parsed.action == "install_local":
+            pac.install_local(parsed.packages)
         elif parsed.action == "remove":
             pac.remove(parsed.packages, purge=parsed.purge)
         elif parsed.action == "sync_info":

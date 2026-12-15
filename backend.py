@@ -40,7 +40,7 @@ FLATPAK_REMOTE_CACHE = CACHE_DIR / "flatpak_remote.json"
 AUR_NAMES_CACHE = CACHE_DIR / "aur_names.json"
 AUR_META_CACHE = CACHE_DIR / "aur_meta.json"   # name -> [version, description]
 SNAP_CATALOG_CACHE = CACHE_DIR / "snap_catalog.json"
-APP_VERSION    = "2.3.3"   # shown in the About dialog — bump on every release
+APP_VERSION    = "2.3.6"   # shown in the About dialog — bump on every release
 CACHE_VERSION  = 4   # bump when the cached package schema changes, to force a rebuild
 SYNCDB_TTL     = 6 * 3600   # 6 hours
 FLATPAK_REMOTE_TTL = 6 * 3600   # same cadence as pacman's syncdb
@@ -202,6 +202,26 @@ def _find_aur_helper():
                 _aur_helper_cache = h
                 break
     return _aur_helper_cache
+
+
+def _find_update_helper():
+    """Helper for AUR *updates* (system upgrade, update check, updating
+    installed AUR packages): always pachuli, whatever \"AUR Helper\" is
+    set to for installs/search. Only pachuli can fold every privileged
+    step of an update run — repo upgrade, makepkg's dependency installs
+    and removals, the final `pacman -U` — into ONE authentication (see
+    pachuli.py, \"Rechte-Sitzung\"); yay/paru/pikaur ask again and again
+    (every makepkg run is its own sudo/pkexec call).
+
+    Falls back to the configured helper only while pachuli isn't
+    installed at all; \"None (pacman only)\" is still respected."""
+    if not distro.is_arch():
+        return None
+    if get_setting("aur_helper") == "none":
+        return None
+    if shutil.which("pachuli"):
+        return "pachuli"
+    return _find_aur_helper()
 
 
 def _strip_ansi(text):
@@ -1377,7 +1397,7 @@ def check_updates():
         return filter_ignored_updates(results)
 
     def _aur_check():
-        helper = _find_aur_helper()
+        helper = _find_update_helper()
         if not (helper and get_setting("include_aur_updates")):
             return []
         results = []

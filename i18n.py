@@ -541,6 +541,10 @@ STRINGS_DE = {
         "Bedarfsdienst (wird bei Bedarf von D-Bus oder einem Socket gestartet) — der Fehler war höchstwahrscheinlich vorübergehend.",
     "Resetting the failed state.":
         "Fehlerzustand wird zurückgesetzt.",
+    "Location service (geoclue) cannot reach avahi-daemon, which is not running. Every new location request fails again.":
+        "Ortungsdienst (geoclue) erreicht avahi-daemon nicht, weil dieser nicht läuft. Jede neue Ortungsanfrage schlägt wieder fehl.",
+    "Disabling geoclue's network NMEA source (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), then resetting the failed state.":
+        "NMEA-Netzwerkquelle von geoclue wird deaktiviert (Drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), danach wird der Fehlerzustand zurückgesetzt.",
     "Restarting the service.":
         "Dienst wird neu gestartet.",
     "Creating missing system users (systemd-sysusers), then restarting.":
@@ -549,6 +553,9 @@ STRINGS_DE = {
         "Fehlende Verzeichnisse werden angelegt (systemd-tmpfiles), danach Neustart.",
     "No safe automatic repair possible.":
         "Keine sichere automatische Reparatur möglich.",
+
+    "Downloading {name}":
+        "Lade herunter: {name}",
 
     # Stale pacman database lock (db.lck) handling
     "Pacman database is locked (stale db.lck)": "Pacman-Datenbank ist gesperrt (veraltete db.lck)",
@@ -785,8 +792,8 @@ STRINGS_DE = {
     "Preferences ": "Einstellungen",
     "General": "Allgemein",
     "AUR Helper": "AUR-Helfer",
-    "Used for AUR installs, updates and PKGBUILDs":
-        "Wird für AUR-Installationen, Updates und PKGBUILDs verwendet",
+    "Used for AUR installs, searches and PKGBUILDs — AUR updates always run through pachuli (one authentication per run)":
+        "Wird für AUR-Installationen, Suchen und PKGBUILDs verwendet — AUR-Updates laufen immer über pachuli (eine einzige Authentifizierung pro Lauf)",
     "Auto-detect": "Automatisch erkennen",
     "None (pacman only)": "Keiner (nur pacman)",
     "paru not installed": "paru nicht installiert",
@@ -1520,6 +1527,8 @@ STRINGS_DE = {
         'Alle Dateien',
     'Checking package file…':
         'Paketdatei wird geprüft…',
+    'Only the first file is opened: {n} files were given':
+        'Es wird nur die erste Datei geöffnet: {n} Dateien übergeben',
     'Built Arch package (installed with pacman -U)':
         'Fertiges Arch-Paket (Installation mit pacman -U)',
     'Source package with PKGBUILD (built with makepkg, then installed)':
@@ -2081,6 +2090,10 @@ STRINGS_FR = {
         "Service à la demande (lancé par D-Bus ou un socket au besoin) — l'échec était très probablement temporaire.",
     "Resetting the failed state.":
         "Réinitialisation de l'état d'échec.",
+    "Location service (geoclue) cannot reach avahi-daemon, which is not running. Every new location request fails again.":
+        "Le service de localisation (geoclue) ne peut pas joindre avahi-daemon, qui n'est pas lancé. Chaque nouvelle demande de localisation échoue de nouveau.",
+    "Disabling geoclue's network NMEA source (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), then resetting the failed state.":
+        "Désactivation de la source réseau NMEA de geoclue (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), puis réinitialisation de l'état d'échec.",
     "Restarting the service.":
         "Redémarrage du service.",
     "Creating missing system users (systemd-sysusers), then restarting.":
@@ -2089,6 +2102,9 @@ STRINGS_FR = {
         "Création des répertoires manquants (systemd-tmpfiles), puis redémarrage.",
     "No safe automatic repair possible.":
         "Aucune réparation automatique sûre possible.",
+
+    "Downloading {name}":
+        "Téléchargement : {name}",
 
     # Verrou de base de données pacman obsolète (db.lck)
     "Pacman database is locked (stale db.lck)": "La base de données pacman est verrouillée (db.lck obsolète)",
@@ -2325,8 +2341,8 @@ STRINGS_FR = {
     "Preferences ": "Préférences",
     "General": "Général",
     "AUR Helper": "Assistant AUR",
-    "Used for AUR installs, updates and PKGBUILDs":
-        "Utilisé pour les installations, mises à jour et PKGBUILDs AUR",
+    "Used for AUR installs, searches and PKGBUILDs — AUR updates always run through pachuli (one authentication per run)":
+        "Utilisé pour les installations, recherches et PKGBUILDs AUR — les mises à jour AUR passent toujours par pachuli (une seule authentification par exécution)",
     "Auto-detect": "Détection automatique",
     "None (pacman only)": "Aucun (pacman uniquement)",
     "Include AUR in update checks": "Inclure l'AUR dans la vérification des mises à jour",
@@ -2510,6 +2526,8 @@ STRINGS_FR = {
         'Tous les fichiers',
     'Checking package file…':
         'Vérification du fichier de paquet…',
+    'Only the first file is opened: {n} files were given':
+        'Seul le premier fichier est ouvert : {n} fichiers fournis',
     'Built Arch package (installed with pacman -U)':
         'Paquet Arch compilé (installé avec pacman -U)',
     'Source package with PKGBUILD (built with makepkg, then installed)':
@@ -3085,6 +3103,10 @@ STRINGS_IT = {
         "Servizio on-demand (avviato da D-Bus o da un socket quando serve) — l'errore era molto probabilmente temporaneo.",
     "Resetting the failed state.":
         "Ripristino dello stato di errore.",
+    "Location service (geoclue) cannot reach avahi-daemon, which is not running. Every new location request fails again.":
+        "Il servizio di localizzazione (geoclue) non raggiunge avahi-daemon, che non è in esecuzione. Ogni nuova richiesta di posizione fallisce di nuovo.",
+    "Disabling geoclue's network NMEA source (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), then resetting the failed state.":
+        "Disattivazione della sorgente di rete NMEA di geoclue (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), poi ripristino dello stato di errore.",
     "Restarting the service.":
         "Riavvio del servizio.",
     "Creating missing system users (systemd-sysusers), then restarting.":
@@ -3093,6 +3115,9 @@ STRINGS_IT = {
         "Creazione delle directory mancanti (systemd-tmpfiles), poi riavvio.",
     "No safe automatic repair possible.":
         "Nessuna riparazione automatica sicura possibile.",
+
+    "Downloading {name}":
+        "Download: {name}",
 
     # Blocco obsoleto del database pacman (db.lck)
     "Pacman database is locked (stale db.lck)": "Il database di pacman è bloccato (db.lck obsoleto)",
@@ -3329,8 +3354,8 @@ STRINGS_IT = {
     "Preferences ": "Preferenze",
     "General": "Generale",
     "AUR Helper": "Helper AUR",
-    "Used for AUR installs, updates and PKGBUILDs":
-        "Usato per installazioni, aggiornamenti e PKGBUILD dell'AUR",
+    "Used for AUR installs, searches and PKGBUILDs — AUR updates always run through pachuli (one authentication per run)":
+        "Usato per installazioni, ricerche e PKGBUILD dell'AUR — gli aggiornamenti AUR passano sempre da pachuli (una sola autenticazione per esecuzione)",
     "Auto-detect": "Rilevamento automatico",
     "None (pacman only)": "Nessuno (solo pacman)",
     "Include AUR in update checks": "Includi l'AUR nel controllo aggiornamenti",
@@ -3514,6 +3539,8 @@ STRINGS_IT = {
         'Tutti i file',
     'Checking package file…':
         'Controllo del file del pacchetto…',
+    'Only the first file is opened: {n} files were given':
+        'Viene aperto solo il primo file: {n} file forniti',
     'Built Arch package (installed with pacman -U)':
         'Pacchetto Arch già compilato (installato con pacman -U)',
     'Source package with PKGBUILD (built with makepkg, then installed)':

@@ -130,4 +130,48 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/zypper</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
+
+  <action id="io.github.wergosam.pachul.run-pachuli-session">
+    <!-- pachuli's "Rechte-Sitzung": ONE authentication per AUR install/
+         update run. pachuli starts a small root helper through exactly one
+         `pkexec /usr/bin/python3 /usr/bin/pachuli (Argument: session-helper)`; every other
+         root step of that run (repo upgrade, makepkg's dependency installs
+         and removals, pacman -U) goes through that helper without asking
+         again. Matched by interpreter (exec.path) + script (exec.argv1). -->
+    <description>Install and update packages with pachuli</description>
+    <description xml:lang="de">Pakete mit pachuli installieren und aktualisieren</description>
+    <message>Authentication is required to install and update packages with pachuli (asked once per run)</message>
+    <message xml:lang="de">Authentifizierung erforderlich, um Pakete mit pachuli zu installieren und zu aktualisieren (nur einmal pro Lauf)</message>
+    <icon_name>io.github.wergosam.pachul</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/python3</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">/usr/bin/pachuli</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="io.github.wergosam.pachul.run-pachuli-session-local">
+    <!-- pachuli's "Rechte-Sitzung": ONE authentication per AUR install/
+         update run. pachuli starts a small root helper through exactly one
+         `pkexec /usr/bin/python3 /usr/local/bin/pachuli (Argument: session-helper)`; every other
+         root step of that run (repo upgrade, makepkg's dependency installs
+         and removals, pacman -U) goes through that helper without asking
+         again. Matched by interpreter (exec.path) + script (exec.argv1). -->
+    <description>Install and update packages with pachuli</description>
+    <description xml:lang="de">Pakete mit pachuli installieren und aktualisieren</description>
+    <message>Authentication is required to install and update packages with pachuli (asked once per run)</message>
+    <message xml:lang="de">Authentifizierung erforderlich, um Pakete mit pachuli zu installieren und zu aktualisieren (nur einmal pro Lauf)</message>
+    <icon_name>io.github.wergosam.pachul</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/python3</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">/usr/local/bin/pachuli</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
 </policyconfig>

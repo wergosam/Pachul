@@ -27,6 +27,7 @@ from backend import (
     get_enabled_auto_update_commands, check_aur_ahead_of_repo,
     build_desktop_icon_map, fetch_flatpak_icon,
     aur_helper_upgrade_cmd, aur_helper_install_cmd, _find_aur_helper,
+    _find_update_helper,
     pacman_upgrade_cmd,
     pachuli_installed, local_pachuli_path, get_pachuli_install_cmd,
     makepkg_auth_needs_setup, get_makepkg_pkexec_cmd,
@@ -2218,19 +2219,20 @@ class pachulWindow(Adw.ApplicationWindow):
         # Note: pacman's -Syu already covers every repo listed in
         # /etc/pacman.conf uniformly (core, extra, multilib, chaotic-aur,
         # ...) — there's no per-repo command needed for those.
-        helper = self._get_aur_helper()
+        # AUR updates ALWAYS go through pachuli (see _find_update_helper()):
+        # it is the one helper that needs a single authentication for the
+        # whole run (repo upgrade, makepkg dependency installs/removals,
+        # the final pacman -U), regardless of the "AUR Helper" preference
+        # used for installs and searches. Only "None (pacman only)" is
+        # respected.
+        helper = self._get_update_helper()
 
-        # pachuli is preferred under "auto" (see _find_aur_helper()), and
-        # can also be pinned explicitly. Until now this only handled
-        # pachuli being completely missing from PATH (silently falling
-        # back to something else under "auto", or to no AUR helper at
-        # all when pinned) — it now also picks up a newer local
-        # pachuli.py sitting next to Pachul's own files than whatever is
-        # currently installed, and reinstalls it as the first step of
-        # this very upgrade run, instead of requiring a separate manual
-        # trip to Preferences first either way.
+        # If pachuli is missing from PATH, or a newer local pachuli.py sits
+        # next to Pachul's own files than whatever is installed, it is
+        # (re)installed as the first step of this very upgrade run,
+        # instead of requiring a separate manual trip to Preferences.
         pref = get_setting("aur_helper")
-        if distro.is_arch() and pref in ("auto", "pachuli"):
+        if distro.is_arch() and pref != "none":
             local_pachuli = local_pachuli_path(APP_DIR)
             if local_pachuli and pachuli_update_available(local_pachuli):
                 install_pachuli_cmd = get_pachuli_install_cmd(local_pachuli)
@@ -2368,7 +2370,10 @@ class pachulWindow(Adw.ApplicationWindow):
         # is set (at most 3 attempts, in case the dialog gets dismissed); a
         # failed or cancelled attempt never stops the upgrade itself, and an
         # existing custom PACMAN_AUTH is left alone.
-        if helper and distro.is_arch() and makepkg_auth_needs_setup():
+        # (Not needed for pachuli: its session sets PACMAN_AUTH for every
+        # makepkg run itself, so this extra one-time authentication is
+        # skipped.)
+        if helper and helper != "pachuli" and distro.is_arch() and makepkg_auth_needs_setup():
             tries = int(get_setting("makepkg_pkexec_attempts") or 0)
             if tries < 3:
                 save_settings({"makepkg_pkexec_attempts": tries + 1})
@@ -2381,7 +2386,7 @@ class pachulWindow(Adw.ApplicationWindow):
         show_clean_cache_dialog(self, self._run_terminal)
 
     def _on_check_updates(self, *_):
-        helper = self._get_aur_helper()
+        helper = self._get_update_helper()
         aur_section = (
             "echo; echo '== AUR =='; "
             f"_aur_out=$({helper} -Qua 2>/dev/null); "
@@ -2760,6 +2765,15 @@ class pachulWindow(Adw.ApplicationWindow):
         if not path:
             self._toast(tr("Could not read file: {err}").format(err=gfile.get_uri()))
             return
+        self.open_local_file(path)
+
+    def open_local_file(self, path):
+        """Analyse a local package file and show the install dialog.
+
+        Used by the file chooser above AND by "Open with Pachul" / a double
+        click in the file manager / ``pachul <file>`` on the command line
+        (see pachulApp._on_open in app.py).
+        """
         self._toast(tr("Checking package file…"))
 
         def _worker():
@@ -2986,7 +3000,13 @@ class pachulWindow(Adw.ApplicationWindow):
         # resolve it unreliably, so plain pacman for repo packages is the
         # safer default here.)
         if pkg.pkg_foreign:
-            helper = self._get_aur_helper()
+            # An already installed AUR package (update/reinstall) always goes
+            # through pachuli; only brand-new AUR installs honour the
+            # configured "AUR Helper".
+            if pkg.pkg_status in ("installed", "update"):
+                helper = self._get_update_helper()
+            else:
+                helper = self._get_aur_helper()
             if helper:
                 # No --noconfirm here: yay/paru's repo-vs-AUR disambiguation
                 # prompt (shown for a package known both to a repo and the
@@ -3058,13 +3078,28 @@ class pachulWindow(Adw.ApplicationWindow):
             foreign_names = [n for n in names if self._pkg_is_foreign(n)]
             repo_names = [n for n in names if n not in foreign_names]
             if foreign_names:
-                if helper:
-                    quoted = " ".join(shlex.quote(n) for n in foreign_names)
-                    # No --noconfirm: see _install_cmd_for.
-                    helper_cmd = aur_helper_install_cmd(helper, quoted, noconfirm=False)
-                else:
-                    self._toast(tr("No AUR helper found — skipped {n} AUR package(s).")
-                               .format(n=len(foreign_names)))
+                # Already installed AUR packages (updates) always go through
+                # pachuli, new AUR installs through the configured helper —
+                # same rule as _install_cmd_for.
+                status = {i.pkg_name: i.pkg_status for i in pac_items}
+                upd_names = [n for n in foreign_names
+                             if status.get(n) in ("installed", "update")]
+                new_names = [n for n in foreign_names if n not in upd_names]
+                helper_cmds = []
+                for group, grp_helper in ((upd_names, self._get_update_helper()),
+                                          (new_names, helper)):
+                    if not group:
+                        continue
+                    if grp_helper:
+                        quoted = " ".join(shlex.quote(n) for n in group)
+                        # No --noconfirm: see _install_cmd_for.
+                        helper_cmds.append(
+                            aur_helper_install_cmd(grp_helper, quoted, noconfirm=False))
+                    else:
+                        self._toast(tr("No AUR helper found — skipped {n} AUR package(s).")
+                                   .format(n=len(group)))
+                if helper_cmds:
+                    helper_cmd = " && ".join(helper_cmds)
             if repo_names:
                 if distro.is_arch():
                     quoted = " ".join(shlex.quote(n) for n in repo_names)
@@ -3335,6 +3370,10 @@ class pachulWindow(Adw.ApplicationWindow):
     def _populate_both_panels(self, info, files):
         self._populate_detail(self.detail_panel, info, files)
         return False
+
+    def _get_update_helper(self):
+        # AUR updates always run through pachuli (backend._find_update_helper)
+        return _find_update_helper()
 
     def _get_aur_helper(self):
         # Delegates to backend's own cached _find_aur_helper() instead of

@@ -114,9 +114,14 @@ _WINDOW_ACTIONS = (
 
 class pachulApp(Adw.Application):
     def __init__(self):
+        # HANDLES_OPEN: "pachul datei.pkg.tar.zst" / "Open with Pachul" in the
+        # file manager is delivered to _on_open (also to an already running
+        # instance, which is how GApplication works).
         super().__init__(application_id=_APP_ID,
-                         flags=Gio.ApplicationFlags.FLAGS_NONE)
+                         flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self.win = None
         for signal_name, handler in (("activate", self._on_activate),
+                                     ("open", self._on_open),
                                      ("shutdown", self._on_shutdown)):
             self.connect(signal_name, handler)
 
@@ -213,7 +218,27 @@ class pachulApp(Adw.Application):
         if act is not None:
             act.set_state(GLib.Variant.new_string(value))
 
+    def _on_open(self, app, files, n_files, hint):
+        """Package file(s) handed over by the file manager or the CLI."""
+        if self.win is None:
+            self._on_activate(app)
+        else:
+            self.win.present()
+        paths = [f.get_path() for f in files if f.get_path()]
+        if not paths:
+            return
+        # One install dialog at a time: the first file is opened, further
+        # ones are only mentioned (avoids several terminals racing for the
+        # pacman lock).
+        if len(paths) > 1:
+            self.win._toast(tr("Only the first file is opened: {n} files were given")
+                            .format(n=len(paths)))
+        self.win.open_local_file(paths[0])
+
     def _on_activate(self, app):
+        if self.win is not None:      # second launch: just raise the window
+            self.win.present()
+            return
         self._register_icon_theme()
         load_css()
         saved_scheme = self._apply_color_scheme(get_setting("color_scheme") or "system")

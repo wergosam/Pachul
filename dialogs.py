@@ -479,19 +479,16 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
 
     outer = _pad(_vbox(8), start=12, end=12, top=8, bottom=12)
 
-    # Real progress bars, parsed live from pacman's own "[####----] NN%"
-    # lines. Two stacked bars:
-    #   - progress_bar:         the package currently being downloaded or
-    #                            installed right now (e.g. "firefox 68%").
-    #   - overall_progress_bar: how far through the whole transaction we
-    #                           are, from pacman's own "(i/n) installing
-    #                           pkg [...] NN%" counter — only shown once a
-    #                           line with that counter has actually been
-    #                           seen, since plain download lines don't
-    #                           carry an (i/n) prefix and some tools never
-    #                           emit one at all.
-    # Both hidden until their first matching line arrives; hidden again
-    # once the command ends.
+    # Progress display, parsed live from pacman's own "[####----] NN%" lines:
+    #   - progress_label:       what is happening right now — the package being
+    #                           downloaded or installed/upgraded (throttled so
+    #                           it stays readable instead of flickering).
+    #   - overall_progress_bar: ONE bar for the whole transaction, shown as a
+    #                           percentage. It never moves backwards and is
+    #                           eased towards its target value so it doesn't
+    #                           twitch with every redraw of pacman's own bar.
+    # Hidden until the first matching line arrives; hidden again once the
+    # command ends.
     progress_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     progress_box.set_visible(False)
     progress_label = Gtk.Label(label="")
@@ -499,18 +496,6 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     progress_label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
     progress_label.set_xalign(0.0)
     progress_box.append(progress_label)
-    progress_bar = Gtk.ProgressBar()
-    progress_bar.set_hexpand(True)
-    progress_bar.set_show_text(True)
-    progress_box.append(progress_bar)
-
-    overall_progress_label = Gtk.Label(label="")
-    overall_progress_label.add_css_class("caption")
-    overall_progress_label.add_css_class("dim-label")
-    overall_progress_label.set_xalign(0.0)
-    overall_progress_label.set_margin_top(4)
-    overall_progress_label.set_visible(False)
-    progress_box.append(overall_progress_label)
     overall_progress_bar = Gtk.ProgressBar()
     overall_progress_bar.set_hexpand(True)
     overall_progress_bar.set_show_text(True)
@@ -518,18 +503,19 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     progress_box.append(overall_progress_bar)
     outer.append(progress_box)
 
-    # Overall-progress state for the whole transaction, not just whichever
-    # single package Bar 1 currently shows. A pacman transaction is really
-    # two back-to-back phases across the same package list — download,
-    # then install — and only the install phase carries pacman's own
-    # authoritative "(i/n)" counter; download lines never have one. Track
-    # each phase's own fraction (download via counting distinct package
-    # items against the transaction total, install via the (i/n) counter)
-    # and blend them 50/50 into one continuous bar, rather than switching
-    # trackers mid-transaction and having it visibly jump backwards from
-    # "100%" (end of downloads) to e.g. "33%" (install just starting).
+    # Transaction state. A pacman transaction is download phase (only
+    # *.pkg.tar.* files count — db sync lines like "core.db" must not),
+    # then a "prep" phase (checking keys / integrity / conflicts, which also
+    # print "(n/n) ... [###] 100%" lines but are NOT package installs), then
+    # the install phase. Only real downloads and real installs feed the
+    # overall bar: downloads fill the first half (or nothing, if everything
+    # came from the cache), installs the rest.
     _dl_total = [0]
-    _dl_seen = set()
+    _dl_pct = {}                 # package file -> highest percentage seen
+    _pkg_names = set()           # names from pacman's "Packages (N) ..." list
+    _install_seen = [False]      # saw an install line with idx < total
+    _overall = {"target": 0.0, "shown": 0.0, "timer": None}
+    _label_state = {"text": "", "t": 0.0}
 
     scroll = _scrolled(_AUTO, _AUTO, "card")
     scroll.set_hexpand(True)
@@ -678,67 +664,139 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     # gives an upfront estimate of the transaction total. Treated as a
     # floor rather than gospel below, since e.g. newly-pulled-in optional
     # dependencies can grow the real count past this initial number.
-    _TOTAL_PKGS_RE = _re.compile(r'^(?:Pakete|Packages)\s*\((\d+)\)')
+    _TOTAL_PKGS_RE = _re.compile(
+        r'^(?:Pakete|Packages|Paquets|Pacchetti|Paquetes)\s*\((\d+)\)')
+    # "firefox-125.0-1-x86_64.pkg.tar.zst" -> "firefox"
+    _PKG_FILE_NAME_RE = _re.compile(
+        r'^(.+)-[^-]+-[^-]+-[^-]+\.pkg\.tar\.\w+$')
+    # "audit-4.2.1-1" -> "audit"
+    _NAME_VER_RE = _re.compile(r'^(.+)-[^-]+-[^-]+$')
+
+    def _load_pkg_names():
+        """Package names of the current transaction, read from pacman's own
+        summary ("Packages (26) a-1-1  b-2-1 ..."), including wrapped
+        continuation lines. By the time installing starts the whole list is
+        in the terminal buffer."""
+        text = term_buf.get_text(term_buf.get_start_iter(),
+                                 term_buf.get_end_iter(), False)
+        lines = text.splitlines()
+        start = None
+        for i, ln in enumerate(lines):
+            if _TOTAL_PKGS_RE.match(ln.strip()):
+                start = i
+        names = set()
+        if start is None:
+            return names
+        first = _re.sub(r'^\S+\s*\(\d+\)', '', lines[start])
+        chunks = [first]
+        for ln in lines[start + 1:]:
+            if ln.strip() and ln[:1].isspace():
+                chunks.append(ln)
+            else:
+                break
+        for tok in " ".join(chunks).split():
+            m = _NAME_VER_RE.match(tok)
+            if m:
+                names.add(m.group(1))
+        return names
+
+    def _set_label(text):
+        # Throttle: a long upgrade touches dozens of packages per second,
+        # which is unreadable. Show a new text at most every ~0.35 s.
+        now = GLib.get_monotonic_time() / 1e6
+        if text == _label_state["text"]:
+            return
+        if _label_state["text"] and now - _label_state["t"] < 0.35:
+            return
+        _label_state["text"] = text
+        _label_state["t"] = now
+        progress_label.set_label(text)
+        progress_label.set_tooltip_text(text)
+
+    def _overall_tick():
+        # Ease the displayed value towards the target (about 30 fps) so
+        # the bar glides instead of jumping.
+        if not _running[0]:
+            _overall["timer"] = None
+            return False
+        diff = _overall["target"] - _overall["shown"]
+        if abs(diff) < 0.002:
+            _overall["shown"] = _overall["target"]
+            keep = False
+        else:
+            _overall["shown"] += max(abs(diff) * 0.2, 0.002) * (1 if diff > 0 else -1)
+            keep = True
+        overall_progress_bar.set_fraction(_overall["shown"])
+        overall_progress_bar.set_text(f"{int(round(_overall['shown'] * 100))}%")
+        if not keep:
+            _overall["timer"] = None
+        return keep
+
+    def _set_overall(frac):
+        # Never move backwards.
+        frac = max(_overall["target"], max(0.0, min(1.0, frac)))
+        _overall["target"] = frac
+        if not overall_progress_bar.get_visible():
+            overall_progress_bar.set_visible(True)
+        if _overall["timer"] is None:
+            _overall["timer"] = GLib.timeout_add(33, _overall_tick)
 
     def _update_progress(line):
         m_total = _TOTAL_PKGS_RE.match(line.strip())
         if m_total:
+            # New transaction: start over (also resets the bar).
             _dl_total[0] = int(m_total.group(1))
+            _dl_pct.clear()
+            _pkg_names.clear()
+            _install_seen[0] = False
+            _overall["target"] = 0.0
+            _overall["shown"] = 0.0
             return
         m = _PROGRESS_RE.match(line)
         if not m:
             return
         idx_str, total_str, desc, pct_str = m.groups()
         desc, pct = desc.strip(), max(0, min(100, int(pct_str)))
-
-        # Bar 1: the package currently being downloaded/installed.
-        progress_bar.set_fraction(pct / 100.0)
-        progress_bar.set_text(f"{pct}%")
         item = desc.split()[0] if desc.split() else desc
-        progress_label.set_label(item)
-        progress_label.set_tooltip_text(desc)
         if not progress_box.get_visible():
             progress_box.set_visible(True)
 
-        # Bar 2: overall progress across the whole transaction, blended
-        # 50/50 from the two phases so it's one continuous 0-100% climb
-        # instead of two separate 0-100% cycles (download, then install)
-        # that would otherwise make it visibly jump backwards partway
-        # through. A line only counts as "install phase" if its item
-        # ISN'T a .pkg.tar.* filename — download lines get counted by
-        # distinct package items seen instead, even if this particular
-        # pacman happens to also print an (i/n) prefix on them.
-        is_install_line = (idx_str is not None) and not _PKG_FILE_RE.search(item)
-        if is_install_line:
-            idx, total = int(idx_str), int(total_str)
-            install_frac = (idx - 1 + pct / 100.0) / total if total else 0.0
-            overall_frac = 0.5 + 0.5 * install_frac
-            label_txt = f"{idx}/{total}"
-        else:
-            if pct >= 100:
-                _dl_seen.add(item)
-            completed = len(_dl_seen)
-            # Never let the denominator be smaller than what we've
-            # actually observed — if more packages turn up than the
-            # transaction-summary line originally promised (e.g. newly
-            # pulled-in optional deps), grow the total to match instead
-            # of letting the fraction hit 100% before everything's
-            # actually done.
-            pending = 0 if item in _dl_seen else 1
-            total = max(_dl_total[0], completed + pending)
+        if _PKG_FILE_RE.search(item):
+            # ── Download of a package file ──
+            mn = _PKG_FILE_NAME_RE.match(item)
+            _set_label(tr("Downloading {name}").format(
+                name=mn.group(1) if mn else item))
+            _dl_pct[item] = max(_dl_pct.get(item, 0), pct)
+            total = max(_dl_total[0], len(_dl_pct))
             _dl_total[0] = total
-            dl_num = completed if item in _dl_seen else completed + pct / 100.0
-            dl_frac = dl_num / total if total else 0.0
-            overall_frac = 0.5 * dl_frac
-            idx = min(completed + pending, total)
-            label_txt = f"{idx}/{total}"
-        if total > 0:
-            overall_progress_bar.set_fraction(max(0.0, min(1.0, overall_frac)))
-            overall_progress_bar.set_text(label_txt)
-            overall_progress_label.set_label(tr("Overall progress"))
-            if not overall_progress_bar.get_visible():
-                overall_progress_bar.set_visible(True)
-                overall_progress_label.set_visible(True)
+            dl_frac = sum(v / 100.0 for v in _dl_pct.values()) / total
+            _set_overall(0.5 * dl_frac)
+            return
+
+        if idx_str is None:
+            # Database sync etc. ("core.db ... 100%"): label only.
+            _set_label(tr("Downloading {name}").format(name=item))
+            return
+
+        # ── "(i/n) ..." line: real install, or a prep stage? ──
+        idx, total = int(idx_str), int(total_str)
+        if not _pkg_names:
+            _pkg_names.update(_load_pkg_names())
+        last_tok = desc.split()[-1].rstrip('.') if desc.split() else ""
+        if _pkg_names:
+            is_install = last_tok in _pkg_names
+        else:
+            # Names unknown: a (n/n) line only counts once an earlier
+            # install line (idx < n) has shown we are past the prep stages.
+            if idx < total:
+                _install_seen[0] = True
+            is_install = idx < total or _install_seen[0]
+        _set_label(desc.rstrip('.').strip())
+        if not is_install or not total:
+            return
+        install_frac = (idx - 1 + pct / 100.0) / total
+        base = 0.5 if _dl_pct else 0.0
+        _set_overall(base + (1.0 - base) * install_frac)
 
     def append_output(raw_text):
         # Normalize real newlines first, but keep lone '\r' (carriage return
@@ -833,7 +891,6 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
         cancel_btn.set_visible(False)
         close_btn.grab_focus()
         overall_progress_bar.set_visible(False)
-        overall_progress_label.set_visible(False)
         # fwupdmgr's own exit-code convention (documented in its man page):
         # 0 = did something successfully, 1 = genuine failure, 2 = ran fine
         # but had nothing to do (e.g. "get-updates"/"update" with no
@@ -2631,6 +2688,7 @@ for u in $units; do
   fix=none
   if [ "$load" = "not-found" ]; then diag=$D_NOTFOUND; fix=reset
   elif [ "$protected" = 1 ]; then diag=$D_PROTECTED; fix=none
+  elif [ "$u" = geoclue.service ] && printf '%s' "$logl" | grep -q 'avahi'; then diag=$D_GEOCLUE; [ "$ROOT" = 1 ] && fix=geoclue
   elif [ "$res" = "start-limit-hit" ]; then diag=$D_LIMIT; fix=restart
   elif [ "$st" = 203 ]; then diag=$D_EXEC; fix=none
   elif printf '%s' "$logl" | grep -q 'error while loading shared libraries'; then diag=$D_LIB; fix=none
@@ -2650,6 +2708,11 @@ for u in $units; do
       echo "  $L_ACT $A_RESTART"
       $SC reset-failed "$u" 2>/dev/null
       $SC restart "$u" 2>&1 | sed 's/^/    /';;
+    geoclue)
+      echo "  $L_ACT $A_GEOCLUE"
+      mkdir -p /etc/geoclue/conf.d
+      printf '# Pachul: avahi-daemon laeuft nicht -> NMEA-Netzwerkquelle abschalten\n[network-nmea]\nenable=false\n' > /etc/geoclue/conf.d/90-pachul-no-avahi.conf 2>&1 | sed 's/^/    /'
+      $SC reset-failed "$u" 2>&1 | sed 's/^/    /';;
     sysusers)
       echo "  $L_ACT $A_SYSUSERS"
       systemd-sysusers 2>&1 | sed 's/^/    /'
@@ -2715,6 +2778,8 @@ def _failed_services_repair_script(user_scope):
         "D_ONESHOT": tr("One-shot task that failed once."),
         "D_GENERIC": tr("The service stopped with an error."),
         "D_ONDEMAND": tr("On-demand service (started by D-Bus or a socket when needed) — the failure was most likely temporary."),
+        "D_GEOCLUE": tr("Location service (geoclue) cannot reach avahi-daemon, which is not running. Every new location request fails again."),
+        "A_GEOCLUE": tr("Disabling geoclue's network NMEA source (drop-in /etc/geoclue/conf.d/90-pachul-no-avahi.conf), then resetting the failed state."),
         "A_RESET": tr("Resetting the failed state."),
         "A_RESTART": tr("Restarting the service."),
         "A_SYSUSERS": tr("Creating missing system users (systemd-sysusers), then restarting."),
@@ -5435,7 +5500,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     helper_opts = ["auto", "pachuli", "yay", "paru", "pikaur", "none"]
     helper_row = Adw.ComboRow()
     helper_row.set_title(tr("AUR Helper"))
-    helper_row.set_subtitle(tr("Used for AUR installs, updates and PKGBUILDs"))
+    helper_row.set_subtitle(tr("Used for AUR installs, searches and PKGBUILDs — AUR updates always run through pachuli (one authentication per run)"))
     helper_row.set_model(Gtk.StringList.new(
         [tr("Auto-detect"), "pachuli", "yay", "paru", "pikaur", tr("None (pacman only)")]))
     cur = s.get("aur_helper", "auto")
