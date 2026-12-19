@@ -27,6 +27,8 @@ from pathlib import Path
 from gi.repository import GLib
 
 import distro
+import snapbridge
+from pachul_snap.detector import snapper_root_config
 import pkgmanager
 
 
@@ -40,7 +42,7 @@ FLATPAK_REMOTE_CACHE = CACHE_DIR / "flatpak_remote.json"
 AUR_NAMES_CACHE = CACHE_DIR / "aur_names.json"
 AUR_META_CACHE = CACHE_DIR / "aur_meta.json"   # name -> [version, description]
 SNAP_CATALOG_CACHE = CACHE_DIR / "snap_catalog.json"
-APP_VERSION    = "2.4.1"   # shown in the About dialog — bump on every release
+APP_VERSION    = "2.4.2"   # shown in the About dialog — bump on every release
 CACHE_VERSION  = 4   # bump when the cached package schema changes, to force a rebuild
 SYNCDB_TTL     = 6 * 3600   # 6 hours
 FLATPAK_REMOTE_TTL = 6 * 3600   # same cadence as pacman's syncdb
@@ -84,6 +86,8 @@ _DEFAULT_SETTINGS = {
     "confirm_remove":           True,
     "check_updates_on_start":   True,
     "snapshot_before_upgrade":  False,  # off by default — Timeshift rsync mode can be slow
+    "snap_setup_declined":      "",       # "<Aktion>:<Version>" — für diese Version nicht mehr fragen
+    "snapshot_mode":            "",       # auto | ask | off ("" = aus dem alten Schalter oben ableiten)
     "notify_updates":           True,
     "bg_check_interval":        "daily",  # hourly | 6h | daily
     "language":                 "en",     # en | de
@@ -1926,9 +1930,12 @@ def detect_snapshot_tool():
       ("snapper", "<config>")   — Snapper is installed; extra is the first
                                     configured snapshot config (e.g. "root")
       (None, None)              — neither is installed
-    Timeshift is preferred when both are present since it snapshots the
+    A Snapper setup for "/" always wins. Otherwise Timeshift is preferred when both are present since it snapshots the
     whole system by default, without needing a config name.
     """
+    cfg = snapper_root_config()
+    if cfg:
+        return "snapper", cfg
     _, code = run_command("which timeshift 2>/dev/null")
     if code == 0:
         return "timeshift", None
@@ -1941,10 +1948,24 @@ def detect_snapshot_tool():
     return None, None
 
 
-def build_snapshot_cmd(comment="Pachul: before system upgrade"):
+def snapshot_mode():
+    """auto | ask | off"""
+    mode = get_setting("snapshot_mode")
+    if mode in ("auto", "ask", "off"):
+        return mode
+    # Noch nie gewählt: mit pachul-snap ist der Schutz standardmässig an
+    if snapbridge.executable() or get_setting("snapshot_before_upgrade"):
+        return "auto"
+    return "off"
+
+
+def build_snapshot_cmd(comment="Pachul: before system upgrade", force=False):
     """Shell command that creates a pre-upgrade snapshot, or None if no
     supported snapshot tool (Timeshift/Snapper) is installed."""
     tool, info = detect_snapshot_tool()
+    # pachul-snap steuert selbst Snapper bzw. Timeshift
+    if snapbridge.executable():
+        return snapbridge.pre_update_cmd(force=force)
     if tool == "timeshift":
         return f"pkexec /usr/bin/timeshift --create --comments {shlex.quote(comment)} --scripted"
     if tool == "snapper":
