@@ -54,6 +54,25 @@ remove() {
     fi
 }
 
+# pachul-snap first: its pacman hook must never outlive its program, or every
+# upgrade would fail. Config and snapshots are kept unless you say otherwise.
+SNAP_ARGS=()
+if [[ -x "${DATA_DIR}/pachul-snap-setup" || -f /etc/pacman.d/hooks/05-pachul-snap.hook ]]; then
+    if [[ -e /etc/pachul-snap.conf || -d /var/lib/pachul-snap ]]; then
+        read -rp "$(echo -e "${CYAN}${BOLD}[?]${RESET} Also delete the pachul-snap settings and its list of restore points? Snapshots stay. [y/N] ")" REPLY || REPLY="n"
+        [[ "$REPLY" =~ ^[Yy]$ ]] && SNAP_ARGS=(--purge)
+    fi
+fi
+if [[ -x "${DATA_DIR}/pachul-snap-setup" ]]; then
+    "${DATA_DIR}/pachul-snap-setup" uninstall "${SNAP_ARGS[@]}" && REMOVED_ANY=1 || true
+else
+    HOOK=/etc/pacman.d/hooks/05-pachul-snap.hook
+    if [[ -f "$HOOK" ]] && grep -q "${INSTALL_DIR}/pachul-snap" "$HOOK"; then
+        remove "$HOOK" "pacman hook"
+        remove "${INSTALL_DIR}/pachul-snap" "pachul-snap"
+        remove "${POLICY_DIR}/${ICON_ID}.snap.policy" "pachul-snap Polkit policy"
+    fi
+fi
 remove "${INSTALL_DIR}/${APP_NAME}"      "launcher"
 remove "${INSTALL_DIR}/${APP_NAME}-tray" "tray launcher"
 remove "${INSTALL_DIR}/pachuli"          "pachuli AUR helper"

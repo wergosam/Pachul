@@ -17,7 +17,9 @@ from gi.repository import Gtk, Adw, GLib, Gio, Pango
 
 import distro
 import pkgmanager
+import snapbridge
 from backend import (
+    snapshot_mode,
     get_packages, get_package_info, get_package_files,
     check_updates, search_packages_cmd, run_command, get_aur_info,
     invalidate_cache, invalidate_syncdb_cache, get_explicit_packages,
@@ -65,6 +67,7 @@ ICON_CLEAN_CACHE = [
 from i18n import tr, get_language
 import localpkg
 from toolshub import show_tools_dialog, show_packages_dialog
+from backupdialog import show_backup_dialog
 from dialogs import (
     run_terminal_dialog,
     show_sync_db_dialog,
@@ -96,6 +99,7 @@ from dialogs import (
     show_tool_updates_dialog,
     show_ignored_packages_dialog,
     show_preferences,
+    show_restore_points,
     show_help_dialog,
     show_startup_healthcheck_dialog,
 )
@@ -499,7 +503,7 @@ class pachulWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app)
         self.set_title("Pachul")
-        self.set_default_size(1240, 780)
+        self.set_default_size(1240, 858)
         self.set_size_request(900, 560)
         self._all_packages     = []
         self._selected_pkg     = None
@@ -534,6 +538,7 @@ class pachulWindow(Adw.ApplicationWindow):
         self._build_ui()
         self._load_packages()
         GLib.idle_add(self._maybe_offer_install)
+        GLib.timeout_add_seconds(3, lambda: self._check_snap_setup() or False)
 
         # Add "select all" action with Ctrl+A shortcut
         select_all_action = Gio.SimpleAction.new("select_all", None)
@@ -753,8 +758,9 @@ class pachulWindow(Adw.ApplicationWindow):
         left_page.set_child(left_view)
         split.set_sidebar(left_page)
 
-        # Rechte Seite: Kopfleiste mit fünf Text-Einträgen — Pakete, Werkzeuge
-        # (Werkzeug-Übersicht, Strg+T), Einstellungen, Hilfe und Info. Jedes
+        # Rechte Seite: Kopfleiste mit Text-Einträgen — Pakete, Werkzeuge
+        # (Werkzeug-Übersicht, Strg+T), Wiederherstellungspunkte, Backup,
+        # Einstellungen, Hilfe und Info. Jedes
         # Werkzeug ist über toolshub.py erreichbar.
         self.content_hdr = Adw.HeaderBar()
         self.content_hdr.set_show_title(False)
@@ -764,6 +770,11 @@ class pachulWindow(Adw.ApplicationWindow):
         for entry in (
             self._header_text_btn(tr("Packages"),    on_click=self._on_show_packages),
             self._header_text_btn(tr("Tools"),       on_click=self._on_show_tools),
+            *([self._header_text_btn(
+                tr("System restore"),
+                on_click=lambda *_: show_restore_points(self, self._run_terminal))]
+              if snapbridge.executable() else []),
+            self._header_text_btn(tr("Backup"),      on_click=self._on_show_rsync_backup),
             self._header_text_btn(tr("Preferences"), action="app.preferences"),
             self._header_text_btn(tr("Help"),        action="app.shortcuts"),
             self._header_text_btn(tr("About Pachul"), action="app.about"),
@@ -2122,7 +2133,7 @@ class pachulWindow(Adw.ApplicationWindow):
             pass
 
     def _run_terminal(self, cmd, title, on_success=None, parent=None, target_window=None,
-                       on_success_with_window=None):
+                       on_success_with_window=None, on_finished=None):
         # parent defaults to the main window, but callers that are
         # themselves opening this from an already-open modal dialog (e.g.
         # Preferences) should pass that dialog instead — otherwise the
@@ -2151,6 +2162,8 @@ class pachulWindow(Adw.ApplicationWindow):
             self._toast(f"✓ {safe_title} completed" if code == 0
                         else f"✗ {safe_title} failed (exit {code})")
             self._load_packages()
+            if on_finished:
+                on_finished()
         run_terminal_dialog(parent or self, cmd, title, on_success=on_success,
                              on_done_extra=_on_done, target_window=target_window,
                              on_success_with_window=on_success_with_window)
@@ -2178,7 +2191,97 @@ class pachulWindow(Adw.ApplicationWindow):
     def _on_upgrade(self, *_):
         self._do_upgrade()
 
-    def _do_upgrade(self):
+    def _check_snap_setup(self):
+        """Beim Start: ist pachul-snap installiert und aktuell? Sonst Angebot zum Aktualisieren."""
+        if snapshot_mode() == "off":
+            return
+
+        def _work():
+            needed = snapbridge.setup_needed()
+            declined = get_setting("snap_setup_declined") or ""
+            version = ".".join(map(str, snapbridge.bundled_version() or ()))
+            if needed and declined != f"{needed[0]}:{version}":
+                GLib.idle_add(_ask, needed, version)
+
+        def _ask(needed, version):
+            action, reason = needed
+            body = {
+                "missing": tr("pachul-snap is not installed yet. It creates restore points before upgrades."),
+                "outdated": tr("The installed pachul-snap is older than the one shipped with Pachul."),
+                "no-hook": tr("The pacman hook of pachul-snap is missing, so upgrades outside Pachul get no restore point."),
+                "old": tr("Leftovers of an older pachul-snap installation override the packaged version."),
+            }[reason]
+            d = Adw.AlertDialog()
+            heading, label = {
+                "install": (tr("Update pachul-snap?"), tr("Update")),
+                "legacy-clean": (tr("Clean up pachul-snap?"), tr("Clean up")),
+            }[action]
+            d.set_heading(heading)
+            d.set_body(body)
+            d.add_response("later", tr("Not now"))
+            d.add_response("go", label)
+            d.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
+            d.set_close_response("later")
+
+            def _on_response(_d, response):
+                if response == "go":
+                    self._run_terminal(snapbridge.setup_cmd(action), heading.rstrip("?"))
+                else:
+                    save_settings({"snap_setup_declined": f"{action}:{version}"})
+
+            d.connect("response", _on_response)
+            d.present(self)
+            return False
+
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _ask_snapshot(self):
+        d = Adw.AlertDialog()
+        d.set_heading(tr("Create a restore point first?"))
+        d.set_body(tr("A restore point lets you go back if the upgrade causes problems."))
+        d.add_response("cancel", tr("Cancel"))
+        d.add_response("skip", tr("Upgrade without"))
+        d.add_response("create", tr("Create and upgrade"))
+        d.set_response_appearance("create", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("create")
+        d.set_close_response("cancel")
+
+        def _on_response(_dialog, response):
+            if response != "cancel":
+                self._do_upgrade(snapshot_choice=response)
+
+        d.connect("response", _on_response)
+        d.present(self)
+
+    def _check_health_after_upgrade(self):
+        def _work():
+            problems = snapbridge.new_problems()
+            if problems:
+                GLib.idle_add(_show, problems)
+
+        def _show(problems):
+            d = Adw.AlertDialog()
+            d.set_heading(tr("New problems after the upgrade"))
+            d.set_body("\n".join(problems[:10]))
+            d.add_response("later", tr("Later"))
+            d.add_response("points", tr("System restore…"))
+            d.set_response_appearance("points", Adw.ResponseAppearance.SUGGESTED)
+            d.set_close_response("later")
+            d.connect("response", lambda _d, r: r == "points"
+                      and show_restore_points(self, self._run_terminal))
+            d.present(self)
+            return False
+
+        if snapbridge.executable():
+            threading.Thread(target=_work, daemon=True).start()
+
+    def _do_upgrade(self, snapshot_choice=None):
+        mode = snapshot_mode()
+        if mode == "ask" and snapshot_choice is None and (
+                snapbridge.executable() or build_snapshot_cmd()):
+            self._ask_snapshot()
+            return
+
         # Set below, before _after() actually runs, if this upgrade run
         # also had to install pachuli first — read inside the closure at
         # call time, so the later assignment is still visible here.
@@ -2251,7 +2354,13 @@ class pachulWindow(Adw.ApplicationWindow):
         else:
             main_cmd = pkgmanager.upgrade_all_cmd()
 
-        snap_cmd = build_snapshot_cmd() if get_setting("snapshot_before_upgrade") else None
+        snap_cmd = None
+        if snapshot_choice == "create":
+            snap_cmd = build_snapshot_cmd(force=True)
+        elif snapshot_choice == "skip":
+            snap_cmd = snapbridge.skip_cmd() if snapbridge.executable() else None
+        elif mode == "auto":
+            snap_cmd = build_snapshot_cmd()
         snap_refresh_cmd = ("pkexec /usr/bin/snap refresh"
                              if get_setting("snap_enabled") and snap_available() else None)
 
@@ -2380,7 +2489,8 @@ class pachulWindow(Adw.ApplicationWindow):
                 note = shlex.quote(":: " + tr("Setting up makepkg to use pkexec for build dependencies (one-time)…"))
                 cmd = f"{{ echo {note}; {get_makepkg_pkexec_cmd()}; }}; {cmd}"
 
-        self._run_terminal(cmd, tr("System Upgrade"), on_success=_after)
+        self._run_terminal(cmd, tr("System Upgrade"), on_success=_after,
+                           on_finished=self._check_health_after_upgrade)
 
     def _on_clean_cache(self, *_):
         show_clean_cache_dialog(self, self._run_terminal)
@@ -2466,6 +2576,9 @@ class pachulWindow(Adw.ApplicationWindow):
 
     def _on_show_config_backup(self, *_):
         show_config_backup_dialog(self, self._run_terminal)
+
+    def _on_show_rsync_backup(self, *_):
+        show_backup_dialog(self, self._run_terminal)
 
     def _open_tool(self, dialog_fn):
         dialog_fn(self, self._run_terminal)

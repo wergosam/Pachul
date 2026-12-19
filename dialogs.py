@@ -25,6 +25,8 @@ import fcntl
 import termios
 import struct
 import tempfile
+import shutil
+import subprocess
 import threading
 import urllib.parse
 from datetime import datetime
@@ -38,6 +40,7 @@ from gi.repository import Gtk, Adw, GLib, Pango, Gdk
 import distro
 import pkgmanager
 import localpkg
+import snapbridge
 from backend import (run_command, get_orphans, get_system_info,
                      get_pacman_history,
                      get_downgrade_candidates, build_downgrade_cmd, is_foreign_package,
@@ -5473,9 +5476,360 @@ def subprocess_start(cmd):
 
 # ─── Preferences ──────────────────────────────────────────────────────────────
 
+def _match_main_window_height(dlg, parent):
+    """Dialog so hoch wie das Hauptfenster (parent kann ein beliebiges Widget darin sein)."""
+    root = parent.get_root() if parent is not None else None
+    height = root.get_height() if root is not None else 0
+    dlg.set_content_height(height or 620)
+
+
+def _load_snapshot_settings(parent, button, run_terminal_fn):
+    button.set_sensitive(False)
+
+    def _show(values):
+        button.set_sensitive(True)
+        if values is not None:
+            show_snapshot_settings(parent, values, run_terminal_fn)
+        return False
+
+    threading.Thread(target=lambda: GLib.idle_add(_show, snapbridge.settings()), daemon=True).start()
+
+
+def show_snapshot_settings(parent, values, run_terminal_fn):
+    """Regeln von pachul-snap sowie Zeitpläne von Timeshift und Snapper."""
+    dlg = Adw.PreferencesDialog()
+    dlg.set_title(tr("Restore point settings"))
+    _match_main_window_height(dlg, parent)
+    page = Adw.PreferencesPage()
+    readers = []
+
+    def _combo(group, title, choices, labels, current):
+        row = Adw.ComboRow(title=title, model=Gtk.StringList.new(labels))
+        row.set_selected(choices.index(current) if current in choices else 0)
+        group.add(row)
+        return lambda: choices[row.get_selected()]
+
+    def _spin(group, title, value, upper):
+        row = Adw.SpinRow.new_with_range(0, upper, 1)
+        row.set_title(title)
+        row.set_value(value)
+        group.add(row)
+        return lambda: int(row.get_value())
+
+    def _switch(group, title, value):
+        row = Adw.SwitchRow(title=title, active=value)
+        group.add(row)
+        return row.get_active
+
+    rules = values["rules"]
+    group = Adw.PreferencesGroup(title=tr("Before upgrades"))
+    getters = {
+        "mode": _combo(group, tr("Create a restore point"), ["critical", "always", "never"],
+                       [tr("For critical upgrades"), tr("Always"), tr("Never")], rules["mode"]),
+        "on_error": _combo(group, tr("If it fails"), ["abort", "continue"],
+                           [tr("Stop the upgrade"), tr("Upgrade anyway")], rules["on_error"]),
+        "threshold": _spin(group, tr("Critical from this many packages"), rules["threshold"], 1000),
+        "keep": _spin(group, tr("Own restore points to keep"), rules["keep"], 100),
+        "min_free_gb": _spin(group, tr("Minimum free space (GB)"), rules["min_free_gb"], 1000),
+    }
+    page.add(group)
+    readers.append(("rules", lambda: {k: get() for k, get in getters.items()}))
+
+    names = {"monthly": tr("Monthly"), "weekly": tr("Weekly"), "daily": tr("Daily"),
+             "hourly": tr("Hourly"), "boot": tr("At boot"), "yearly": tr("Yearly")}
+
+    ts = values.get("timeshift")
+    if ts:
+        group = Adw.PreferencesGroup(title="Timeshift")
+        ids = [""] + [d["uuid"] for d in ts["devices"]]
+        labels = [tr("Keep unchanged")] + [d["name"] for d in ts["devices"]]
+        device = _combo(group, tr("Target drive"), ids, labels, ts["device"])
+        schedule, count = {}, {}
+        for period, on in ts["schedule"].items():
+            schedule[period] = _switch(group, names[period], on)
+            count[period] = _spin(group, f'{names[period]}: {tr("keep")}', ts["count"][period], 999)
+        page.add(group)
+        readers.append(("timeshift", lambda: {
+            "device": device(),
+            "schedule": {k: get() for k, get in schedule.items()},
+            "count": {k: get() for k, get in count.items()}}))
+
+    snap = values.get("snapper")
+    if snap:
+        group = Adw.PreferencesGroup(title="Snapper")
+        timeline = _switch(group, tr("Automatic timeline snapshots"), snap["timeline"])
+        limits = {k: _spin(group, f'{names[k.lower()]}: {tr("keep")}', v, 999)
+                  for k, v in snap["limit"].items()}
+        page.add(group)
+        readers.append(("snapper", lambda: {
+            "timeline": timeline(), "limit": {k: get() for k, get in limits.items()}}))
+
+    # Nur geänderte Bereiche speichern, sonst würde Unberührtes neu geschrieben
+    before = {name: read() for name, read in readers}
+
+    def _save(_button):
+        changed = {name: read() for name, read in readers if read() != before[name]}
+        dlg.close()
+        if changed:
+            run_terminal_fn(snapbridge.settings_cmd(changed), tr("Restore point settings"))
+
+    group = Adw.PreferencesGroup()
+    save = Gtk.Button(label=tr("Save"), halign=Gtk.Align.END)
+    save.add_css_class("suggested-action")
+    save.connect("clicked", _save)
+    group.add(save)
+    page.add(group)
+    dlg.add(page)
+    dlg.present(parent)
+
+
+def show_snapshot_setup(parent, run_terminal_fn):
+    """Systemprüfung: was fehlt, empfohlene Schritte, Timeshift einrichten oder öffnen."""
+    dlg = Adw.PreferencesDialog()
+    dlg.set_title(tr("System check and setup"))
+    _match_main_window_height(dlg, parent)
+    page = Adw.PreferencesPage()
+    checks = Adw.PreferencesGroup(title=tr("Checks"))
+    loading = Adw.ActionRow(title=tr("Loading…"))
+    checks.add(loading)
+    steps = Adw.PreferencesGroup(title=tr("Recommended steps"))
+    page.add(checks)
+    page.add(steps)
+    added = [(checks, loading)]
+
+    actions = Adw.PreferencesGroup()
+    has_timeshift = bool(shutil.which("timeshift"))
+    plan_fs = {"value": ""}
+    if has_timeshift:
+        setup_btn = Gtk.Button(label=tr("Set up Timeshift"), halign=Gtk.Align.START)
+        setup_btn.set_tooltip_text(tr("Creates a basic Timeshift configuration if none exists"))
+        setup_btn.connect("clicked", lambda _b: (dlg.close(), run_terminal_fn(
+            snapbridge.configure_timeshift_cmd("BTRFS" if plan_fs["value"] == "btrfs" else "RSYNC"),
+            tr("Set up Timeshift"))))
+        open_btn = Gtk.Button(label=tr("Open Timeshift"), halign=Gtk.Align.START)
+
+        def _open(_b):
+            cmd = snapbridge.timeshift_open_cmd()
+            if cmd:
+                subprocess.Popen(cmd, start_new_session=True)
+
+        open_btn.connect("clicked", _open)
+        box = Gtk.Box(spacing=8)
+        box.append(setup_btn)
+        box.append(open_btn)
+        actions.add(box)
+        page.add(actions)
+
+    def _fill(plan):
+        for group_, row_ in added:
+            group_.remove(row_)
+        added.clear()
+
+        def _add(group_, row_):
+            group_.add(row_)
+            added.append((group_, row_))
+
+        if not plan:
+            _add(checks, Adw.ActionRow(title=tr("Loading failed")))
+            return False
+        plan_fs["value"] = plan.get("filesystem", "")
+        for chk in plan.get("checks", []):
+            row = Adw.ActionRow(title=chk.get("label", ""), subtitle=chk.get("detail", ""))
+            row.set_use_markup(False)
+            row.add_prefix(Gtk.Image.new_from_icon_name(
+                "emblem-ok-symbolic" if chk.get("ok") else "dialog-warning-symbolic"))
+            _add(checks, row)
+        for number, text in enumerate(plan.get("recommended_steps", []), start=1):
+            row = Adw.ActionRow(title=f"{number}. {text}")
+            row.set_use_markup(False)
+            row.set_title_lines(0)
+            _add(steps, row)
+        return False
+
+    threading.Thread(target=lambda: GLib.idle_add(_fill, snapbridge.setup_check()), daemon=True).start()
+    dlg.add(page)
+    dlg.present(parent)
+
+
+def show_restore_points(parent, run_terminal_fn):
+    """Die von pachul-snap angelegten Wiederherstellungspunkte."""
+    dlg = Adw.PreferencesDialog()
+    dlg.set_title(tr("System restore"))
+    _match_main_window_height(dlg, parent)
+    page = Adw.PreferencesPage()
+
+    system = Adw.PreferencesGroup(title=tr("System"))
+
+    # Pachul lädt seine Symbole selbst als SVG (icons.py); über den Icon-Namen des
+    # Systemthemas erschien hier nur ein schwarzer Punkt.
+    info_btn = Gtk.Button(valign=Gtk.Align.CENTER)
+    info_btn.set_child(themed_image("dialog-information-symbolic", 18))
+    info_btn.add_css_class("flat")
+    info_btn.set_tooltip_text(tr("What are restore points? Click for an explanation."))
+    info_btn.update_property([Gtk.AccessibleProperty.LABEL], [tr("What are restore points?")])
+
+    def _show_info(_b):
+        about = Adw.AlertDialog()
+        about.set_heading(tr("What are restore points?"))
+        about.set_body(tr(
+            "A restore point is a saved state of your system (the root file system). "
+            "If an update or a change breaks something, you can go back to that state.\n\n"
+            "“New” creates a restore point by hand. If “Restore point before system upgrades” is turned on "
+            "in the preferences, one is also created automatically before each system upgrade. "
+            "“Show all” also lists snapshots made by Snapper and Timeshift.\n\n"
+            "Restoring affects the system only: /home (your own files) and a separate /boot partition "
+            "are not rolled back, and a restart is required. Restore points are not a backup of your files "
+            "and do not protect against a drive failure — use “Backup” for that."))
+        about.add_response("ok", tr("Close"))
+        about.set_default_response("ok")
+        about.set_close_response("ok")
+        about.present(dlg)
+
+    info_btn.connect("clicked", _show_info)
+    system.set_header_suffix(info_btn)
+    status_row = Adw.ActionRow(title=tr("Loading…"))
+    status_row.set_use_markup(False)
+    system.add(status_row)
+    check_row = Adw.ActionRow(title=tr("System check and setup"))
+    check_row.set_subtitle(tr("Shows what is missing and sets up Timeshift"))
+    check_row.set_activatable(True)
+    check_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+    check_row.connect("activated", lambda _r: show_snapshot_setup(dlg, run_terminal_fn))
+    system.add(check_row)
+    clean_row = Adw.ActionRow(title=tr("Remove old restore points"))
+    clean_row.set_subtitle(tr("Keeps the 5 newest of pachul-snap's own; scheduled Timeshift ones stay"))
+    clean_row.set_activatable(True)
+    clean_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+    clean_row.connect("activated", lambda _r: _confirm(
+        "", tr("Remove old restore points?"),
+        tr("Only restore points created by pachul-snap are removed; the 5 newest stay."),
+        tr("Remove"), snapbridge.prune_cmd(5)))
+    system.add(clean_row)
+    page.add(system)
+
+    def _show_status(info):
+        if not info or not info.get("supported"):
+            status_row.set_title(tr("No backend set up"))
+            status_row.set_subtitle((info or {}).get("message", ""))
+        else:
+            names = {"snapper": "Snapper", "timeshift": "Timeshift"}
+            mode = info.get("backend_mode", "")
+            status_row.set_title(names.get(mode, tr("Btrfs snapshots")))
+            grub = tr("yes") if info.get("grub_btrfs_ready") else tr("no")
+            status_row.set_subtitle(
+                f'{info.get("filesystem", "?")} · {info.get("root_subvolume") or "-"} · grub-btrfs: {grub}')
+        return False
+
+    threading.Thread(target=lambda: GLib.idle_add(_show_status, snapbridge.status()), daemon=True).start()
+
+    group = Adw.PreferencesGroup()
+    group.set_description(tr("/home and a separate /boot partition are not rolled back."))
+    rows = []
+
+    load_all = Gtk.Button(label=tr("Show all"), valign=Gtk.Align.CENTER)
+    load_all.set_tooltip_text(tr("Includes Snapper and Timeshift snapshots (password required)"))
+
+    new_point = Gtk.Button(label=tr("New"), valign=Gtk.Align.CENTER)
+    new_point.set_tooltip_text(tr("Creates a restore point of the system now"))
+    new_point.connect("clicked", lambda _b: (
+        dlg.close(), run_terminal_fn(snapbridge.create_cmd(), tr("System restore"))))
+    config_btn = Gtk.Button(label=tr("Settings"), valign=Gtk.Align.CENTER)
+    config_btn.set_tooltip_text(tr("Settings of the snapshot program, e.g. automatic restore points"))
+    config_btn.connect("clicked", lambda _b: _load_snapshot_settings(dlg, config_btn, run_terminal_fn))
+
+    header = Gtk.Box(spacing=6)
+    for button in (new_point, load_all, config_btn):
+        header.append(button)
+    group.set_header_suffix(header)
+
+    def _confirm(name, heading, body, label, cmd):
+        ask = Adw.AlertDialog()
+        ask.set_heading(heading)
+        ask.set_body(body)
+        ask.add_response("cancel", tr("Cancel"))
+        ask.add_response("ok", label)
+        ask.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        ask.set_close_response("cancel")
+
+        def _on_response(_d, response):
+            if response == "ok":
+                dlg.close()
+                run_terminal_fn(cmd, heading)
+
+        ask.connect("response", _on_response)
+        ask.present(dlg)
+
+    def _fill(points):
+        for old in rows:
+            group.remove(old)
+        rows.clear()
+        if not points:
+            empty = Adw.ActionRow(title=tr("No restore points visible"))
+            empty.set_subtitle(tr("“Show all” also loads Snapper and Timeshift snapshots"))
+            group.add(empty)
+            rows.append(empty)
+        if any(p.get("cached") for p in points):
+            group.set_description(tr("Last known list — “Show all” refreshes it. ")
+                                  + tr("/home and a separate /boot partition are not rolled back."))
+        for point in points:
+            name = point.get("id") or point.get("name", "")
+            row = Adw.ExpanderRow()
+            row.set_use_markup(False)
+            row.set_title(f'{point.get("date") or point.get("created_at", "")[:19]}  ({name})')
+            row.set_subtitle(point.get("reason", ""))
+            for pkg in point.get("packages", []):
+                child = Adw.ActionRow()
+                child.set_use_markup(False)
+                child.set_title(pkg.get("name", ""))
+                child.set_subtitle(f'{pkg.get("old", "")} → {pkg.get("new") or "?"}')
+                row.add_row(child)
+
+            buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            buttons.set_margin_top(8)
+            buttons.set_margin_bottom(8)
+            buttons.set_margin_end(12)
+            delete = Gtk.Button(label=tr("Delete"))
+            delete.set_tooltip_text(tr("Deletes only this restore point. Your files and the running system are not changed."))
+            delete.connect("clicked", lambda _b, n=name: _confirm(
+                n, tr("Delete restore point?"), n, tr("Delete"), snapbridge.delete_cmd(n)))
+            restore = Gtk.Button(label=tr("Restore"))
+            restore.set_tooltip_text(tr("Resets the system to this restore point. A restart is required; /home is not rolled back."))
+            restore.add_css_class("suggested-action")
+            restore.connect("clicked", lambda _b, n=name: _confirm(
+                n, tr("Restore system?"),
+                tr("The system is reset to this point. Save your work first; a restart is required."),
+                tr("Restore"), snapbridge.restore_cmd(n)))
+            buttons.append(delete)
+            buttons.append(restore)
+            row.add_row(buttons)
+            group.add(row)
+            rows.append(row)
+
+    def _show_all(entries):
+        load_all.set_sensitive(entries is None)
+        if entries is not None:
+            _fill(entries)
+        return False
+
+    def _on_load_all(_button):
+        load_all.set_sensitive(False)
+        threading.Thread(
+            target=lambda: GLib.idle_add(_show_all, snapbridge.all_points()), daemon=True).start()
+
+    load_all.connect("clicked", _on_load_all)
+    initial = snapbridge.points()
+    _fill(initial)
+    if not initial:
+        _on_load_all(None)  # nichts bekannt: einmal vollständig laden (ein Passwort)
+
+    page.add(group)
+    dlg.add(page)
+    dlg.present(parent)
+
+
 def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     from backend import (load_settings, save_settings, is_update_timer_enabled,
-                         enable_update_timer, disable_update_timer, detect_snapshot_tool,
+                         enable_update_timer, disable_update_timer, detect_snapshot_tool, snapshot_mode,
                          is_autostart_enabled, set_autostart_enabled, start_tray, stop_tray)
     s = load_settings()
 
@@ -5794,9 +6148,16 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         "startup_healthcheck_enabled")
 
     snap_tool, snap_info = detect_snapshot_tool()
-    snap_row = Adw.SwitchRow()
-    snap_row.set_title(tr("Create snapshot before system upgrades"))
-    if snap_tool == "timeshift":
+    use_snap = bool(snapbridge.executable())
+    modes = ["auto", "ask", "off"]
+    snap_row = Adw.ComboRow()
+    snap_row.set_title(tr("Restore point before system upgrades"))
+    snap_row.set_model(Gtk.StringList.new([tr("Automatic"), tr("Ask"), tr("Off")]))
+    if use_snap and snapbridge.hook_installed():
+        snap_row.set_subtitle(tr("pachul-snap: its pacman hook also applies when set to Off"))
+    elif use_snap:
+        snap_row.set_subtitle(tr("Safety net via pachul-snap"))
+    elif snap_tool == "timeshift":
         snap_row.set_subtitle(tr("Safety net via Timeshift — restore point before every upgrade"))
     elif snap_tool == "snapper":
         snap_row.set_subtitle(
@@ -5804,10 +6165,19 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     else:
         snap_row.set_subtitle(tr("No Timeshift or Snapper installation found"))
         snap_row.set_sensitive(False)
-    snap_row.set_active(bool(snap_tool) and s.get("snapshot_before_upgrade", False))
-    snap_row.connect("notify::active", lambda r, _: save_settings(
-        {"snapshot_before_upgrade": r.get_active()}))
+    snap_row.set_selected(modes.index(snapshot_mode()))
+    snap_row.connect("notify::selected", lambda r, _: save_settings({
+        "snapshot_mode": modes[r.get_selected()],
+        "snapshot_before_upgrade": modes[r.get_selected()] != "off",
+    }))
     beh.add(snap_row)
+    if use_snap and run_terminal_fn:
+        points_row = Adw.ActionRow()
+        points_row.set_title(tr("System restore"))
+        points_row.set_activatable(True)
+        points_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        points_row.connect("activated", lambda r: show_restore_points(r, run_terminal_fn))
+        beh.add(points_row)
     page.add(beh)
 
     # Appearance (light / dark / follow system)

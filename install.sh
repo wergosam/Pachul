@@ -44,7 +44,7 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY_MODULES=(
     app.py backend.py dialogs.py distro.py i18n.py icons.py localpkg.py
     models.py pkgmanager.py pkgmanager_native.py styles.py toolshub.py
-    window.py notifier.py tray.py
+    window.py notifier.py tray.py snapbridge.py backupdialog.py rsyncbackup.py
 )
 # Icons that are copied both to DATA_DIR and to the hicolor theme
 ICON_FILES=("${ICON_ID}.svg" "${BW_ICON_ID}.svg")
@@ -211,6 +211,23 @@ for rel in "${PY_MODULES[@]}" "${ICON_FILES[@]}"; do
     install -m 644 "${SRC_DIR}/${rel}" "${DATA_DIR}/${rel}"
 done
 success "Modules installed."
+
+# pachul-snap modules are needed everywhere (backend.py imports the detector)
+install -d "${DATA_DIR}/pachul_snap"
+install -m 644 "${SRC_DIR}"/pachul_snap/*.py "${DATA_DIR}/pachul_snap/"
+
+# Restore points before upgrades: templates + helper, then let the helper do the
+# system-wide part (launcher, pacman hook, Polkit policy). Pachul re-runs it
+# at startup when the installed pachul-snap is older than the bundled one.
+install -d "${DATA_DIR}/snap"
+install -m 644 "${SRC_DIR}/pachul-snap" "${SRC_DIR}/pachul-snap.conf" "${SRC_DIR}/05-pachul-snap.hook" \
+    "${SRC_DIR}/${ICON_ID}.snap.policy" "${DATA_DIR}/snap/"
+install -m 755 "${SRC_DIR}/pachul-snap-setup" "${DATA_DIR}/pachul-snap-setup"
+if [[ "$DISTRO_FAMILY" == "arch" ]]; then
+    info "Installing pachul-snap (restore points before upgrades)…"
+    "${DATA_DIR}/pachul-snap-setup" install
+    success "pachul-snap ready."
+fi
 
 # ══ 3. Launchers ══════════════════════════════════════════════════════════════
 

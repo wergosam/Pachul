@@ -111,6 +111,7 @@ Pachul follows the GNOME Human Interface Guidelines and adapts automatically to 
 - Package History
 - System Info — OS, kernel, hardware, package counts and cache size at a glance
 - Export / Import Package Lists — great for reproducing a setup on a new machine
+- **Backup (rsync)** — back up folders to another drive with `rsync`: in *snapshot* mode every run becomes a dated, browsable copy in which unchanged files are hard-linked (they take no extra space) and old backups are pruned automatically; in *mirror* mode one copy is kept current. Includes presets for home/system backups, exclude patterns, restore of everything or a single file/folder (to its original place — replaced files are kept in `~/.local/share/pachul/restore-undo` — or to another folder), a test run, optional administrator rights via `pkexec`, and an optional `systemd --user` timer. Safety nets: only empty or Pachul-created folders are used as destination, unmounted USB drives are detected, and a backup is only finalised (and old ones pruned) after rsync succeeded. Also usable without the GUI: `python3 rsyncbackup.py --help`
 - **Install Local Package…** — manually install a downloaded file: a built Arch package (`*.pkg.tar.*`, detected by its `.PKGINFO`) via `pacman -U`, a source tarball with a `PKGBUILD` (e.g. an AUR snapshot `.tar.gz`) via `makepkg` + `pacman -U` — the PKGBUILD is shown for review first and nothing is unpacked until you confirm — a `.deb` / `.rpm` on Debian/Ubuntu / Fedora/openSUSE, or a Flatpak bundle (`.flatpak`) / reference (`.flatpakref`), installed per user via `flatpak install --user`
 - View PKGBUILD (AUR) before installing
 - Hold / Unhold Selected Packages (via `IgnorePkg`)
@@ -161,6 +162,7 @@ python3 app.py
 | `yay`, `paru`, `pikaur` or `pachuli` | AUR support on Arch (optional, auto-detected; see [AUR helpers](#pachuli)) |
 | `python-apt` / `python3-dnf` or `python3-libdnf5` | Optional native bindings for faster package operations on Debian/Ubuntu or Fedora (falls back to CLI automatically if absent) |
 | `rate-mirrors` | Mirror ranking on Arch (optional) |
+| `rsync` | Backup tool (optional) |
 | `timeshift` or `snapper` | Pre-upgrade snapshot safety net (optional, either one) |
 | `systemd` | Background update-check timer (optional) |
 
@@ -217,6 +219,8 @@ pachul/
 ├── localpkg.py     # Analysis + install commands for manually chosen package files (.tar.gz, .pkg.tar.*, .deb, .rpm, .flatpak)
 ├── pkgmanager_native.py  # Optional native bindings (python-apt, python3-dnf/dnf5) with CLI fallback
 ├── notifier.py     # Headless entry point for the systemd background timer
+├── rsyncbackup.py # rsync backup engine + CLI (snapshots, mirror, restore, schedule); no GTK
+├── backupdialog.py # GTK front end for rsyncbackup.py (profiles, restore)
 ├── styles.py       # Application-wide CSS
 ├── icons.py        # Icon theme handling
 ├── i18n.py         # Dictionary-based translations (EN / DE / FR / IT)
@@ -354,6 +358,7 @@ Pachul folgt den GNOME-Gestaltungsrichtlinien (HIG) und passt sich automatisch a
 - Paketverlauf
 - Systeminformationen — Betriebssystem, Kernel, Hardware, Paketanzahl und Cache-Größe auf einen Blick
 - Paketlisten exportieren/importieren — praktisch, um ein Setup auf einem neuen Rechner zu reproduzieren
+- **Backup (rsync)** — Ordner mit `rsync` auf ein anderes Laufwerk sichern: Im *Snapshot*-Modus wird jeder Lauf zu einer datierten, durchsuchbaren Kopie, in der unveränderte Dateien per Hardlink verknüpft sind (kein zusätzlicher Platz) und alte Backups automatisch entfernt werden; im *Spiegel*-Modus bleibt eine Kopie aktuell. Mit Vorlagen für Home-/System-Backups, Ausschlussmustern, Wiederherstellung von allem oder einzelnen Dateien/Ordnern (an den Originalort — ersetzte Dateien bleiben in `~/.local/share/pachul/restore-undo` erhalten — oder in einen anderen Ordner), Testlauf, optionalen Administratorrechten über `pkexec` und optionalem `systemd --user`-Timer. Sicherheitsnetze: Als Ziel dienen nur leere oder von Pachul angelegte Ordner, nicht eingehängte USB-Laufwerke werden erkannt, und ein Backup wird erst nach erfolgreichem rsync abgeschlossen (und erst dann werden alte entfernt). Auch ohne Oberfläche nutzbar: `python3 rsyncbackup.py --help`
 - **Lokales Paket installieren…** — eine heruntergeladene Datei manuell installieren: ein fertiges Arch-Paket (`*.pkg.tar.*`, erkannt an der `.PKGINFO`) per `pacman -U`, ein Quell-Tarball mit `PKGBUILD` (z. B. ein AUR-Snapshot als `.tar.gz`) per `makepkg` + `pacman -U` — das PKGBUILD wird vorher zur Prüfung angezeigt, entpackt wird erst nach deiner Bestätigung — eine `.deb` / `.rpm` unter Debian/Ubuntu bzw. Fedora/openSUSE oder ein Flatpak-Bundle (`.flatpak`) / eine Referenz (`.flatpakref`), pro Benutzer installiert per `flatpak install --user`
 - PKGBUILD (AUR) vor der Installation ansehen
 - Ausgewählte Pakete sperren/entsperren (über `IgnorePkg`)
@@ -404,6 +409,7 @@ python3 app.py
 | `yay`, `paru` oder `pikaur` bzw. `pachuli` | AUR-Unterstützung auf Arch (optional, automatisch erkannt; siehe [AUR-Helfer](#pachuli-de)) |
 | `python-apt` / `python3-dnf` bzw. `python3-libdnf5` | Optionale native Bindings für schnellere Paketoperationen auf Debian/Ubuntu bzw. Fedora (fällt automatisch auf CLI zurück, falls nicht vorhanden) |
 | `rate-mirrors` | Spiegelserver-Bewertung auf Arch (optional) |
+| `rsync` | Backup-Werkzeug (optional) |
 | `timeshift` oder `snapper` | Snapshot-Sicherheitsnetz vor Upgrades (optional, eines von beiden) |
 | `systemd` | Timer für Hintergrund-Update-Prüfung (optional) |
 
@@ -460,6 +466,8 @@ pachul/
 ├── localpkg.py     # Analyse + Installationsbefehle für manuell gewählte Paketdateien (.tar.gz, .pkg.tar.*, .deb, .rpm, .flatpak)
 ├── pkgmanager_native.py  # Optionale native Bindings (python-apt, python3-dnf/dnf5) mit CLI-Fallback
 ├── notifier.py     # Headless-Einstiegspunkt für den systemd-Hintergrund-Timer
+├── rsyncbackup.py # rsync-Backup-Kern + CLI (Snapshots, Spiegel, Wiederherstellung, Zeitplan); ohne GTK
+├── backupdialog.py # GTK-Oberfläche für rsyncbackup.py (Profile, Wiederherstellung)
 ├── styles.py       # Anwendungsweites CSS
 ├── icons.py        # Icon-Theme-Verwaltung
 ├── i18n.py         # Wörterbuch-basierte Übersetzungen (EN / DE / FR / IT)

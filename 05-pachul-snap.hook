@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = pachul-snap: Wiederherstellungspunkt vor dem Update...
+When = PreTransaction
+Exec = /usr/bin/pachul-snap hook
+NeedsTargets
+AbortOnFail

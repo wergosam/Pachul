@@ -4,7 +4,7 @@
 # URL: https://github.com/wergosam/Pachul
 
 pkgname=pachul
-pkgver=2.3.6
+pkgver=2.4.0
 pkgrel=1
 pkgdesc="A modern, graphical Pacman/AUR front end for Arch Linux built with GTK4 and libadwaita"
 arch=('any')
@@ -16,12 +16,19 @@ depends=(
     'libadwaita'
     'python-gobject'
     'pacman-contrib'
+    'polkit'
     'libnotify'
 )
+# pachul-snap ist Teil dieses Pakets (Restore Points vor Upgrades)
+provides=('pachul-snap')
+conflicts=('pachul-snap')
+backup=('etc/pachul-snap.conf')
 optdepends=(
     'timeshift: snapshot integration (before/after transactions)'
     'snapper: snapshot integration (before/after transactions)'
+    'btrfs-progs: native Btrfs restore points (System restore)'
     'libayatana-appindicator: persistent tray icon for pending updates (pachul-tray)'
+    'rsync: file backups with versions (Backup)'
 )
 source=(
     "$pkgname-$pkgver.tar.gz::https://github.com/wergosam/Pachul/archive/refs/tags/v$pkgver.tar.gz"
@@ -71,7 +78,8 @@ package() {
     install -d "$pkgdir/usr/share/$pkgname"
     install -m644 app.py backend.py dialogs.py distro.py i18n.py icons.py \
         localpkg.py models.py notifier.py pkgmanager.py pkgmanager_native.py \
-        styles.py toolshub.py tray.py window.py "$pkgdir/usr/share/$pkgname/"
+        styles.py toolshub.py tray.py window.py snapbridge.py \
+        backupdialog.py rsyncbackup.py "$pkgdir/usr/share/$pkgname/"
 
     # Master-SVG-Icon liegt laut app.py direkt neben den Modulen
     install -m644 io.github.wergosam.pachul.svg "$pkgdir/usr/share/$pkgname/"
@@ -135,6 +143,16 @@ EOF
     # individuell deaktivieren, ohne das Paket zu berühren).
     install -Dm644 "$srcdir/io.github.wergosam.pachul-tray.desktop" \
         "$pkgdir/etc/xdg/autostart/io.github.wergosam.pachul-tray.desktop"
+
+    # pachul-snap: Module, CLI, Konfiguration, pacman-Hook, Polkit-Policy
+    install -d "$pkgdir/usr/share/$pkgname/pachul_snap"
+    install -m644 pachul_snap/*.py "$pkgdir/usr/share/$pkgname/pachul_snap/"
+    install -Dm755 pachul-snap "$pkgdir/usr/bin/pachul-snap"
+    install -Dm755 pachul-snap-setup "$pkgdir/usr/share/$pkgname/pachul-snap-setup"
+    install -Dm644 pachul-snap.conf "$pkgdir/etc/pachul-snap.conf"
+    install -Dm644 05-pachul-snap.hook "$pkgdir/usr/share/libalpm/hooks/05-pachul-snap.hook"
+    install -Dm644 io.github.wergosam.pachul.snap.policy \
+        "$pkgdir/usr/share/polkit-1/actions/io.github.wergosam.pachul.snap.policy"
 
     # Lizenz
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

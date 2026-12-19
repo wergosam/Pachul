@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# pachul-snap-setup — installs, refreshes or removes the system-wide pachul-snap
+# parts that live outside the package manager: launcher, pacman hook, Polkit
+# policy and default config. Used by install.sh, uninstall.sh and Pachul itself.
+#
+#   install       install/refresh (no-op when a pacman package owns pachul-snap)
+#   uninstall     remove everything install put in place [--purge: also config + state]
+#   legacy-clean  remove leftovers of an older stand-alone install next to a package
+#   status        print: package | local | none
+set -euo pipefail
+
+SHARE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"   # where pachul_snap/ lives
+# Templates: installed layout has snap/, a source checkout has them next to this script
+if [[ -d "$SHARE/snap" ]]; then TPL="$SHARE/snap"; else TPL="$SHARE"; fi
+BIN=/usr/local/bin
+# The hook runs as root, so it must never import code from a user-writable place
+# (e.g. a source checkout in $HOME): the modules are copied to this root-owned dir.
+LIB=/usr/local/lib/pachul-snap
+HOOK=/etc/pacman.d/hooks/05-pachul-snap.hook
+POLICY=/usr/share/polkit-1/actions/io.github.wergosam.pachul.snap.policy
+CONF=/etc/pachul-snap.conf
+STATE=/var/lib/pachul-snap
+
+managed() { command -v pacman >/dev/null && pacman -Qo /usr/bin/pachul-snap &>/dev/null; }
+say() { echo "pachul-snap-setup: $*"; }
+rm_path() { [[ -e "$1" || -L "$1" ]] && { rm -rf "$1"; say "removed $1"; } || true; }
+
+legacy_clean() {
+    # Stand-alone pachul-snap releases (and 0.12.x with its Qt window) installed these (hook first: it must never outlive its program)
+    if [[ -f "$HOOK" ]] && grep -q "/usr/local/bin/pachul-snap" "$HOOK"; then rm_path "$HOOK"; fi
+    rm_path "$BIN/pachul-snap-gui"
+    rm_path /usr/local/share/pachul-snap
+    rm_path /usr/share/applications/io.github.wergosam.pachul.snap.desktop
+    if managed; then rm_path "$BIN/pachul-snap"; rm_path "$LIB"; fi
+}
+
+do_install() {
+    if managed; then
+        say "pachul-snap is managed by pacman — only cleaning leftovers."
+        legacy_clean
+        return 0
+    fi
+    local missing=()
+    [[ -d "$SHARE/pachul_snap" ]] || missing+=("$SHARE/pachul_snap/")
+    for f in pachul-snap pachul-snap.conf 05-pachul-snap.hook io.github.wergosam.pachul.snap.policy; do
+        [[ -f "$TPL/$f" ]] || missing+=("$TPL/$f")
+    done
+    if (( ${#missing[@]} )); then say "incomplete source, missing: ${missing[*]}" >&2; exit 1; fi
+    legacy_clean
+    rm -rf "$LIB"
+    install -d -m 755 "$LIB/pachul_snap"
+    install -m 644 "$SHARE"/pachul_snap/*.py "$LIB/pachul_snap/"
+    sed "s|/usr/share/pachul|$LIB|" "$TPL/pachul-snap" | install -D -m 755 /dev/stdin "$BIN/pachul-snap"
+    [[ -e "$CONF" ]] || install -D -m 644 "$TPL/pachul-snap.conf" "$CONF"
+    sed "s|/usr/bin/pachul-snap|$BIN/pachul-snap|" "$TPL/io.github.wergosam.pachul.snap.policy" \
+        | install -D -m 644 /dev/stdin "$POLICY"
+    if command -v pacman >/dev/null; then
+        sed "s|/usr/bin/pachul-snap|$BIN/pachul-snap|" "$TPL/05-pachul-snap.hook" \
+            | install -D -m 644 /dev/stdin "$HOOK"
+    fi
+    say "installed ($("$BIN/pachul-snap" --version))"
+}
+
+do_uninstall() {
+    if managed; then
+        say "pachul-snap belongs to a pacman package — remove it with: sudo pacman -R pachul" >&2
+        legacy_clean
+        return 0
+    fi
+    rm_path "$HOOK"          # first: without its program the hook would block every upgrade
+    rm_path "$BIN/pachul-snap"
+    rm_path "$LIB"
+    [[ -f "$POLICY" ]] && grep -q "$BIN/pachul-snap" "$POLICY" && rm_path "$POLICY"
+    legacy_clean
+    if [[ "${1:-}" == "--purge" ]]; then
+        rm_path "$CONF"; rm_path "$STATE"; rm_path /var/log/pachul-snap.log
+    else
+        say "kept $CONF and $STATE (snapshots themselves are never touched)"
+    fi
+}
+
+[[ "${1:-}" == "status" ]] && { managed && echo package || { [[ -x "$BIN/pachul-snap" ]] && echo local || echo none; }; exit 0; }
+[[ $EUID -eq 0 ]] || { say "root required" >&2; exit 1; }
+case "${1:-}" in
+    install) do_install ;;
+    uninstall) do_uninstall "${2:-}" ;;
+    legacy-clean) legacy_clean ;;
+    *) echo "usage: $0 install | uninstall [--purge] | legacy-clean | status" >&2; exit 2 ;;
+esac

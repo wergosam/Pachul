@@ -90,6 +90,7 @@ _WINDOW_ACTIONS = (
     ("broken_symlinks", "_on_show_broken_symlinks"),
     ("services_security", "_on_show_services_security"),
     ("config_backup", "_on_show_config_backup"),
+    ("rsync_backup", "_on_show_rsync_backup"),
     ("rate_mirrors", "_on_rate_mirrors"),
     ("orphans", "_on_show_orphans"),
     ("file_search", "_on_show_file_search"),

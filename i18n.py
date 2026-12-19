@@ -4275,6 +4275,1050 @@ for _k, _v in {
     STRINGS_IT.setdefault(_k, _v)
 
 
+# ─── pachul-snap ─────────────────────────────────────────────────────────────
+for _key, _value in {
+    "Show all": "Alle anzeigen",
+    "Includes Snapper and Timeshift snapshots (password required)":
+        "Enthält Snapper- und Timeshift-Stände (Passwort nötig)",
+    'Create a restore point first?':
+        'Zuerst einen Wiederherstellungspunkt anlegen?',
+    'A restore point lets you go back if the upgrade causes problems.':
+        'Damit kannst du zurück, falls das Upgrade Probleme macht.',
+    'Cancel':
+        'Abbrechen',
+    'Upgrade without':
+        'Ohne aktualisieren',
+    'Create and upgrade':
+        'Anlegen und aktualisieren',
+    'New problems after the upgrade':
+        'Neue Probleme nach dem Upgrade',
+    'Later':
+        'Später',
+    'Restore points…':
+        'Wiederherstellungspunkte…',
+    'Restore point before system upgrades':
+        'Wiederherstellungspunkt vor System-Upgrades',
+    'Automatic':
+        'Automatisch',
+    'Ask':
+        'Fragen',
+    'Off':
+        'Aus',
+    'pachul-snap: its pacman hook also applies when set to Off':
+        'pachul-snap: Sein pacman-Hook greift auch bei „Aus“',
+    'Safety net via pachul-snap':
+        'Sicherheitsnetz über pachul-snap',
+    'Restore points':
+        'Wiederherstellungspunkte',
+    '/home and a separate /boot partition are not rolled back.':
+        '/home und eine separate /boot-Partition werden nicht zurückgesetzt.',
+    'No restore points yet':
+        'Noch keine Wiederherstellungspunkte',
+    'Delete':
+        'Löschen',
+    'Delete restore point?':
+        'Wiederherstellungspunkt löschen?',
+    'Restore':
+        'Wiederherstellen',
+    'Restore system?':
+        'System wiederherstellen?',
+    'The system is reset to this point. Save your work first; a restart is required.':
+        'Das System wird auf diesen Stand zurückgesetzt. Speichere vorher deine Arbeit; ein Neustart ist nötig.',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    "Show all": "Tout afficher",
+    "Includes Snapper and Timeshift snapshots (password required)":
+        "Inclut les instantanés Snapper et Timeshift (mot de passe requis)",
+    'Create a restore point first?':
+        "Créer d'abord un point de restauration ?",
+    'A restore point lets you go back if the upgrade causes problems.':
+        'Il permet de revenir en arrière si la mise à jour pose problème.',
+    'Cancel':
+        'Annuler',
+    'Upgrade without':
+        'Mettre à jour sans',
+    'Create and upgrade':
+        'Créer et mettre à jour',
+    'New problems after the upgrade':
+        'Nouveaux problèmes après la mise à jour',
+    'Later':
+        'Plus tard',
+    'Restore points…':
+        'Points de restauration…',
+    'Restore point before system upgrades':
+        'Point de restauration avant les mises à jour',
+    'Automatic':
+        'Automatique',
+    'Ask':
+        'Demander',
+    'Off':
+        'Désactivé',
+    'pachul-snap: its pacman hook also applies when set to Off':
+        'pachul-snap : son hook pacman agit même sur « Désactivé »',
+    'Safety net via pachul-snap':
+        'Filet de sécurité via pachul-snap',
+    'Restore points':
+        'Points de restauration',
+    '/home and a separate /boot partition are not rolled back.':
+        '/home et une partition /boot séparée ne sont pas restaurés.',
+    'No restore points yet':
+        'Aucun point de restauration',
+    'Delete':
+        'Supprimer',
+    'Delete restore point?':
+        'Supprimer le point de restauration ?',
+    'Restore':
+        'Restaurer',
+    'Restore system?':
+        'Restaurer le système ?',
+    'The system is reset to this point. Save your work first; a restart is required.':
+        'Le système revient à cet état. Enregistrez votre travail ; un redémarrage est nécessaire.',
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    "Show all": "Mostra tutti",
+    "Includes Snapper and Timeshift snapshots (password required)":
+        "Include gli snapshot di Snapper e Timeshift (richiede la password)",
+    'Create a restore point first?':
+        'Creare prima un punto di ripristino?',
+    'A restore point lets you go back if the upgrade causes problems.':
+        "Permette di tornare indietro se l'aggiornamento causa problemi.",
+    'Cancel':
+        'Annulla',
+    'Upgrade without':
+        'Aggiorna senza',
+    'Create and upgrade':
+        'Crea e aggiorna',
+    'New problems after the upgrade':
+        "Nuovi problemi dopo l'aggiornamento",
+    'Later':
+        'Più tardi',
+    'Restore points…':
+        'Punti di ripristino…',
+    'Restore point before system upgrades':
+        'Punto di ripristino prima degli aggiornamenti',
+    'Automatic':
+        'Automatico',
+    'Ask':
+        'Chiedi',
+    'Off':
+        'Disattivato',
+    'pachul-snap: its pacman hook also applies when set to Off':
+        'pachul-snap: il suo hook pacman agisce anche con «Disattivato»',
+    'Safety net via pachul-snap':
+        'Rete di sicurezza tramite pachul-snap',
+    'Restore points':
+        'Punti di ripristino',
+    '/home and a separate /boot partition are not rolled back.':
+        '/home e una partizione /boot separata non vengono ripristinati.',
+    'No restore points yet':
+        'Ancora nessun punto di ripristino',
+    'Delete':
+        'Elimina',
+    'Delete restore point?':
+        'Eliminare il punto di ripristino?',
+    'Restore':
+        'Ripristina',
+    'Restore system?':
+        'Ripristinare il sistema?',
+    'The system is reset to this point. Save your work first; a restart is required.':
+        'Il sistema torna a questo stato. Salva il lavoro; è necessario riavviare.',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+    'New': 'Neu',
+    'Settings': 'Einstellungen',
+    'Restore point settings': 'Einstellungen Wiederherstellungspunkte',
+    'Before upgrades': 'Vor Upgrades',
+    'Create a restore point': 'Wiederherstellungspunkt anlegen',
+    'For critical upgrades': 'Bei kritischen Upgrades',
+    'Always': 'Immer',
+    'Never': 'Nie',
+    'If it fails': 'Wenn es fehlschlägt',
+    'Stop the upgrade': 'Upgrade abbrechen',
+    'Upgrade anyway': 'Trotzdem aktualisieren',
+    'Critical from this many packages': 'Kritisch ab so vielen Paketen',
+    'Own restore points to keep': 'Eigene Punkte behalten',
+    'Minimum free space (GB)': 'Mindestens freier Platz (GB)',
+    'Monthly': 'Monatlich',
+    'Weekly': 'Wöchentlich',
+    'Daily': 'Täglich',
+    'Hourly': 'Stündlich',
+    'At boot': 'Beim Start',
+    'Yearly': 'Jährlich',
+    'Keep unchanged': 'Unverändert',
+    'Target drive': 'Ziellaufwerk',
+    'keep': 'behalten',
+    'Automatic timeline snapshots': 'Automatische Zeitplan-Snapshots',
+    'Save': 'Speichern',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    'New': 'Nouveau',
+    'Settings': 'Réglages',
+    'Restore point settings': 'Réglages des points de restauration',
+    'Before upgrades': 'Avant les mises à jour',
+    'Create a restore point': 'Créer un point de restauration',
+    'For critical upgrades': 'Pour les mises à jour critiques',
+    'Always': 'Toujours',
+    'Never': 'Jamais',
+    'If it fails': "En cas d'échec",
+    'Stop the upgrade': 'Arrêter la mise à jour',
+    'Upgrade anyway': 'Mettre à jour quand même',
+    'Critical from this many packages': 'Critique à partir de ce nombre de paquets',
+    'Own restore points to keep': 'Points propres à conserver',
+    'Minimum free space (GB)': 'Espace libre minimal (Go)',
+    'Monthly': 'Mensuel',
+    'Weekly': 'Hebdomadaire',
+    'Daily': 'Quotidien',
+    'Hourly': 'Horaire',
+    'At boot': 'Au démarrage',
+    'Yearly': 'Annuel',
+    'Keep unchanged': 'Inchangé',
+    'Target drive': 'Disque cible',
+    'keep': 'conserver',
+    'Automatic timeline snapshots': 'Instantanés planifiés',
+    'Save': 'Enregistrer',
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    'New': 'Nuovo',
+    'Settings': 'Impostazioni',
+    'Restore point settings': 'Impostazioni dei punti di ripristino',
+    'Before upgrades': 'Prima degli aggiornamenti',
+    'Create a restore point': 'Crea un punto di ripristino',
+    'For critical upgrades': 'Per aggiornamenti critici',
+    'Always': 'Sempre',
+    'Never': 'Mai',
+    'If it fails': 'Se fallisce',
+    'Stop the upgrade': "Interrompi l'aggiornamento",
+    'Upgrade anyway': 'Aggiorna comunque',
+    'Critical from this many packages': 'Critico da questo numero di pacchetti',
+    'Own restore points to keep': 'Punti propri da conservare',
+    'Minimum free space (GB)': 'Spazio libero minimo (GB)',
+    'Monthly': 'Mensile',
+    'Weekly': 'Settimanale',
+    'Daily': 'Giornaliero',
+    'Hourly': 'Orario',
+    'At boot': "All'avvio",
+    'Yearly': 'Annuale',
+    'Keep unchanged': 'Invariato',
+    'Target drive': 'Unità di destinazione',
+    'keep': 'conserva',
+    'Automatic timeline snapshots': 'Snapshot pianificati',
+    'Save': 'Salva',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+    'pachul-snap is not installed yet. It creates restore points before upgrades.': 'pachul-snap ist noch nicht installiert. Es legt vor Upgrades Wiederherstellungspunkte an.',
+    'The installed pachul-snap is older than the one shipped with Pachul.': 'Das installierte pachul-snap ist älter als das mitgelieferte.',
+    'The pacman hook of pachul-snap is missing, so upgrades outside Pachul get no restore point.': 'Der pacman-Hook von pachul-snap fehlt, Upgrades ausserhalb von Pachul bekommen daher keinen Wiederherstellungspunkt.',
+    'Leftovers of an older pachul-snap installation override the packaged version.': 'Reste einer älteren pachul-snap-Installation übersteuern die Paketversion.',
+    'Update pachul-snap?': 'pachul-snap aktualisieren?',
+    'Clean up pachul-snap?': 'pachul-snap bereinigen?',
+    'Update pachul-snap': 'pachul-snap aktualisieren',
+    'Not now': 'Nicht jetzt',
+    'Update': 'Aktualisieren',
+    'Clean up': 'Bereinigen',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    'pachul-snap is not installed yet. It creates restore points before upgrades.': "pachul-snap n'est pas encore installé. Il crée des points de restauration avant les mises à jour.",
+    'The installed pachul-snap is older than the one shipped with Pachul.': 'Le pachul-snap installé est plus ancien que celui fourni avec Pachul.',
+    'The pacman hook of pachul-snap is missing, so upgrades outside Pachul get no restore point.': "Le hook pacman de pachul-snap manque : les mises à jour hors Pachul n'ont pas de point de restauration.",
+    'Leftovers of an older pachul-snap installation override the packaged version.': "Des restes d'une ancienne installation de pachul-snap remplacent la version du paquet.",
+    'Update pachul-snap?': 'Mettre à jour pachul-snap ?',
+    'Clean up pachul-snap?': 'Nettoyer pachul-snap ?',
+    'Update pachul-snap': 'Mettre à jour pachul-snap',
+    'Not now': 'Pas maintenant',
+    'Update': 'Mettre à jour',
+    'Clean up': 'Nettoyer',
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    'pachul-snap is not installed yet. It creates restore points before upgrades.': 'pachul-snap non è ancora installato. Crea punti di ripristino prima degli aggiornamenti.',
+    'The installed pachul-snap is older than the one shipped with Pachul.': 'Il pachul-snap installato è più vecchio di quello incluso in Pachul.',
+    'The pacman hook of pachul-snap is missing, so upgrades outside Pachul get no restore point.': "Manca l'hook pacman di pachul-snap: gli aggiornamenti fuori da Pachul non hanno un punto di ripristino.",
+    'Leftovers of an older pachul-snap installation override the packaged version.': 'Residui di una vecchia installazione di pachul-snap sostituiscono la versione del pacchetto.',
+    'Update pachul-snap?': 'Aggiornare pachul-snap?',
+    'Clean up pachul-snap?': 'Pulire pachul-snap?',
+    'Update pachul-snap': 'Aggiorna pachul-snap',
+    'Not now': 'Non ora',
+    'Update': 'Aggiorna',
+    'Clean up': 'Pulisci',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+    'No restore points visible': 'Keine Wiederherstellungspunkte sichtbar',
+    '“Show all” also loads Snapper and Timeshift snapshots': '„Alle anzeigen“ lädt auch Snapper- und Timeshift-Stände',
+    'Last known list — “Show all” refreshes it. ': 'Zuletzt bekannte Liste, „Alle anzeigen“ aktualisiert sie. ',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    'No restore points visible': 'Aucun point de restauration visible',
+    '“Show all” also loads Snapper and Timeshift snapshots': '« Tout afficher » charge aussi les instantanés Snapper et Timeshift',
+    'Last known list — “Show all” refreshes it. ': "Dernière liste connue, « Tout afficher » l'actualise. ",
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    'No restore points visible': 'Nessun punto di ripristino visibile',
+    '“Show all” also loads Snapper and Timeshift snapshots': '«Mostra tutti» carica anche gli snapshot di Snapper e Timeshift',
+    'Last known list — “Show all” refreshes it. ': 'Ultimo elenco noto, «Mostra tutti» lo aggiorna. ',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+    'Install': 'Installieren',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    'Install': 'Installer',
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    'Install': 'Installa',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+for _key, _value in {
+    'System': 'System',
+    'Loading…': 'Lädt …',
+    'Loading failed': 'Laden fehlgeschlagen',
+    'No backend set up': 'Kein Backend eingerichtet',
+    'Btrfs snapshots': 'Btrfs-Snapshots',
+    'yes': 'ja',
+    'no': 'nein',
+    'System check and setup': 'Systemprüfung und Einrichtung',
+    'Shows what is missing and sets up Timeshift': 'Zeigt, was fehlt, und richtet Timeshift ein',
+    'Remove old restore points': 'Alte Wiederherstellungspunkte entfernen',
+    "Keeps the 5 newest of pachul-snap's own; scheduled Timeshift ones stay": 'Behält die 5 neuesten eigenen; geplante Timeshift-Stände bleiben',
+    'Remove old restore points?': 'Alte Wiederherstellungspunkte entfernen?',
+    'Only restore points created by pachul-snap are removed; the 5 newest stay.': 'Nur von pachul-snap angelegte Punkte werden entfernt, die 5 neuesten bleiben.',
+    'Remove': 'Entfernen',
+    'Checks': 'Prüfungen',
+    'Recommended steps': 'Empfohlene Schritte',
+    'Set up Timeshift': 'Timeshift einrichten',
+    'Open Timeshift': 'Timeshift öffnen',
+    'Creates a basic Timeshift configuration if none exists': 'Legt eine Basis-Konfiguration an, falls keine existiert',
+}.items():
+    STRINGS_DE.setdefault(_key, _value)
+
+for _key, _value in {
+    'System': 'Système',
+    'Loading…': 'Chargement…',
+    'Loading failed': 'Échec du chargement',
+    'No backend set up': 'Aucun backend configuré',
+    'Btrfs snapshots': 'Instantanés Btrfs',
+    'yes': 'oui',
+    'no': 'non',
+    'System check and setup': 'Vérification et configuration',
+    'Shows what is missing and sets up Timeshift': 'Montre ce qui manque et configure Timeshift',
+    'Remove old restore points': 'Supprimer les anciens points de restauration',
+    "Keeps the 5 newest of pachul-snap's own; scheduled Timeshift ones stay": 'Garde les 5 plus récents ; les points planifiés de Timeshift restent',
+    'Remove old restore points?': 'Supprimer les anciens points de restauration ?',
+    'Only restore points created by pachul-snap are removed; the 5 newest stay.': 'Seuls les points créés par pachul-snap sont supprimés ; les 5 plus récents restent.',
+    'Remove': 'Supprimer',
+    'Checks': 'Vérifications',
+    'Recommended steps': 'Étapes recommandées',
+    'Set up Timeshift': 'Configurer Timeshift',
+    'Open Timeshift': 'Ouvrir Timeshift',
+    'Creates a basic Timeshift configuration if none exists': "Crée une configuration de base si aucune n'existe",
+}.items():
+    STRINGS_FR.setdefault(_key, _value)
+
+for _key, _value in {
+    'System': 'Sistema',
+    'Loading…': 'Caricamento…',
+    'Loading failed': 'Caricamento non riuscito',
+    'No backend set up': 'Nessun backend configurato',
+    'Btrfs snapshots': 'Snapshot Btrfs',
+    'yes': 'sì',
+    'no': 'no',
+    'System check and setup': 'Verifica e configurazione',
+    'Shows what is missing and sets up Timeshift': 'Mostra cosa manca e configura Timeshift',
+    'Remove old restore points': 'Rimuovi i vecchi punti di ripristino',
+    "Keeps the 5 newest of pachul-snap's own; scheduled Timeshift ones stay": 'Mantiene i 5 più recenti; quelli pianificati di Timeshift restano',
+    'Remove old restore points?': 'Rimuovere i vecchi punti di ripristino?',
+    'Only restore points created by pachul-snap are removed; the 5 newest stay.': 'Vengono rimossi solo i punti creati da pachul-snap; i 5 più recenti restano.',
+    'Remove': 'Rimuovi',
+    'Checks': 'Controlli',
+    'Recommended steps': 'Passaggi consigliati',
+    'Set up Timeshift': 'Configura Timeshift',
+    'Open Timeshift': 'Apri Timeshift',
+    'Creates a basic Timeshift configuration if none exists': 'Crea una configurazione di base se non esiste',
+}.items():
+    STRINGS_IT.setdefault(_key, _value)
+
+# ─── Backup (rsync) — rsyncbackup.py / backupdialog.py ───────────────────────
+# (Deutsch, Französisch, Italienisch) je Schlüssel; Platzhalter bleiben gleich.
+_BACKUP_STRINGS = {
+    'The profile name may only contain letters, digits, - _ . (max. 32 characters).': (
+        'Der Profilname darf nur Buchstaben, Ziffern sowie - _ . enthalten (max. 32 Zeichen).',
+        'Le nom du profil ne peut contenir que des lettres, des chiffres et - _ . (32 caractères max.).',
+        'Il nome del profilo può contenere solo lettere, cifre e - _ . (max. 32 caratteri).'),
+    'Unknown backup mode.': ('Unbekannte Backup-Art.', 'Type de sauvegarde inconnu.', 'Tipo di backup sconosciuto.'),
+    'Choose at least one folder or file to back up.': (
+        'Wähle mindestens einen Ordner oder eine Datei zum Sichern aus.',
+        'Choisissez au moins un dossier ou un fichier à sauvegarder.',
+        'Scegli almeno una cartella o un file da salvare.'),
+    'Choose a destination folder.': ('Wähle einen Zielordner.', 'Choisissez un dossier de destination.', 'Scegli una cartella di destinazione.'),
+    'The number of backups to keep must be between 1 and 999.': (
+        'Die Anzahl der aufzubewahrenden Backups muss zwischen 1 und 999 liegen.',
+        'Le nombre de sauvegardes à conserver doit être compris entre 1 et 999.',
+        'Il numero di backup da conservare deve essere compreso tra 1 e 999.'),
+    'The speed limit must be 0 (unlimited) or higher.': (
+        'Die Geschwindigkeitsbegrenzung muss 0 (unbegrenzt) oder höher sein.',
+        'La limite de vitesse doit être 0 (illimitée) ou plus.',
+        'Il limite di velocità deve essere 0 (illimitato) o superiore.'),
+    'Unknown schedule.': ('Unbekannter Zeitplan.', 'Planification inconnue.', 'Pianificazione sconosciuta.'),
+    'Scheduled backups cannot use administrator rights (nobody could enter the password). Back up only files you own, or start this profile manually.': (
+        'Geplante Backups können keine Administratorrechte nutzen (niemand könnte das Passwort eingeben). Sichere nur eigene Dateien oder starte dieses Profil von Hand.',
+        'Les sauvegardes planifiées ne peuvent pas utiliser les droits administrateur (personne ne pourrait saisir le mot de passe). Ne sauvegardez que vos propres fichiers ou lancez ce profil manuellement.',
+        'I backup pianificati non possono usare i privilegi di amministratore (nessuno potrebbe inserire la password). Salva solo file tuoi oppure avvia il profilo manualmente.'),
+    'Test run finished — nothing was changed.': (
+        'Testlauf beendet — es wurde nichts verändert.', 'Test terminé — rien n’a été modifié.', 'Prova terminata — non è stato modificato nulla.'),
+    'The destination must be an absolute path.': (
+        'Das Ziel muss ein absoluter Pfad sein.', 'La destination doit être un chemin absolu.', 'La destinazione deve essere un percorso assoluto.'),
+    'rsync is not installed.': ('rsync ist nicht installiert.', 'rsync n’est pas installé.', 'rsync non è installato.'),
+    'Continuing an interrupted backup…': (
+        'Ein unterbrochenes Backup wird fortgesetzt…', 'Reprise d’une sauvegarde interrompue…', 'Ripresa di un backup interrotto…'),
+    'Backup "{name}" — {n} source(s) → {dest}': (
+        'Backup "{name}" — {n} Quelle(n) → {dest}', 'Sauvegarde "{name}" — {n} source(s) → {dest}', 'Backup "{name}" — {n} origine/i → {dest}'),
+    'This profile needs administrator rights.': (
+        'Dieses Profil braucht Administratorrechte.', 'Ce profil nécessite les droits administrateur.', 'Questo profilo richiede i privilegi di amministratore.'),
+    'The unfinished backup is kept and will be continued next time.': (
+        'Das unfertige Backup bleibt erhalten und wird beim nächsten Mal fortgesetzt.',
+        'La sauvegarde inachevée est conservée et sera reprise la prochaine fois.',
+        'Il backup incompleto viene conservato e sarà ripreso la prossima volta.'),
+    'Could not name the new backup.': (
+        'Das neue Backup konnte nicht benannt werden.', 'Impossible de nommer la nouvelle sauvegarde.', 'Impossibile assegnare un nome al nuovo backup.'),
+    'Some files could not be read (permissions?). The backup is incomplete.': (
+        'Einige Dateien konnten nicht gelesen werden (Berechtigungen?). Das Backup ist unvollständig.',
+        'Certains fichiers n’ont pas pu être lus (permissions ?). La sauvegarde est incomplète.',
+        'Alcuni file non sono stati leggibili (permessi?). Il backup è incompleto.'),
+    'Restore finished.': ('Wiederherstellung abgeschlossen.', 'Restauration terminée.', 'Ripristino completato.'),
+    'The root directory cannot be the destination.': (
+        'Das Wurzelverzeichnis darf nicht das Ziel sein.', 'Le répertoire racine ne peut pas être la destination.', 'La directory radice non può essere la destinazione.'),
+    'The destination drive is not mounted: {path}': (
+        'Das Ziellaufwerk ist nicht eingehängt: {path}', 'Le lecteur de destination n’est pas monté : {path}', 'L’unità di destinazione non è montata: {path}'),
+    'The backup is on the same drive as the original data. It does not protect against a drive failure.': (
+        'Das Backup liegt auf demselben Laufwerk wie die Originaldaten. Es schützt nicht vor einem Laufwerksausfall.',
+        'La sauvegarde se trouve sur le même disque que les données d’origine. Elle ne protège pas contre une panne de disque.',
+        'Il backup si trova sulla stessa unità dei dati originali. Non protegge da un guasto dell’unità.'),
+    'This backup is already running.': (
+        'Dieses Backup läuft bereits.', 'Cette sauvegarde est déjà en cours.', 'Questo backup è già in esecuzione.'),
+    'Removing old backup: {name}': (
+        'Altes Backup wird entfernt: {name}', 'Suppression de l’ancienne sauvegarde : {name}', 'Rimozione del vecchio backup: {name}'),
+    'No backup profiles yet.': ('Noch keine Backup-Profile.', 'Aucun profil de sauvegarde pour l’instant.', 'Ancora nessun profilo di backup.'),
+    'Profile and destination are ready.': (
+        'Profil und Ziel sind bereit.', 'Le profil et la destination sont prêts.', 'Profilo e destinazione sono pronti.'),
+    'No backups yet.': ('Noch keine Backups.', 'Aucune sauvegarde pour l’instant.', 'Ancora nessun backup.'),
+    'Source paths must be absolute: {path}': (
+        'Quellpfade müssen absolut sein: {path}', 'Les chemins source doivent être absolus : {path}', 'I percorsi di origine devono essere assoluti: {path}'),
+    'Source not found: {path}': ('Quelle nicht gefunden: {path}', 'Source introuvable : {path}', 'Origine non trovata: {path}'),
+    'The destination does not exist: {path}': (
+        'Das Ziel existiert nicht: {path}', 'La destination n’existe pas : {path}', 'La destinazione non esiste: {path}'),
+    'The destination is not a folder: {path}': (
+        'Das Ziel ist kein Ordner: {path}', 'La destination n’est pas un dossier : {path}', 'La destinazione non è una cartella: {path}'),
+    '{path} is not part of this backup profile.': (
+        '{path} gehört nicht zu diesem Backup-Profil.', '{path} ne fait pas partie de ce profil de sauvegarde.', '{path} non fa parte di questo profilo di backup.'),
+    'rsync failed (exit {code}).': (
+        'rsync ist fehlgeschlagen (Exit {code}).', 'rsync a échoué (code {code}).', 'rsync non è riuscito (codice {code}).'),
+    'Backup created: {name}': ('Backup erstellt: {name}', 'Sauvegarde créée : {name}', 'Backup creato: {name}'),
+    'Mirror updated: {dest}': ('Spiegel aktualisiert: {dest}', 'Miroir mis à jour : {dest}', 'Mirror aggiornato: {dest}'),
+    'Replaced files were saved to: {path}': (
+        'Ersetzte Dateien wurden gesichert in: {path}', 'Les fichiers remplacés ont été conservés dans : {path}', 'I file sostituiti sono stati salvati in: {path}'),
+    'Unknown backup profile: {name}': (
+        'Unbekanntes Backup-Profil: {name}', 'Profil de sauvegarde inconnu : {name}', 'Profilo di backup sconosciuto: {name}'),
+    'Profile saved: {name}': ('Profil gespeichert: {name}', 'Profil enregistré : {name}', 'Profilo salvato: {name}'),
+    'Profile removed: {name}': ('Profil entfernt: {name}', 'Profil supprimé : {name}', 'Profilo rimosso: {name}'),
+    'Schedule: {when}': ('Zeitplan: {when}', 'Planification : {when}', 'Pianificazione: {when}'),
+    '{n} old backup(s) removed.': (
+        '{n} alte(s) Backup(s) entfernt.', '{n} ancienne(s) sauvegarde(s) supprimée(s).', '{n} vecchio/i backup rimosso/i.'),
+    'The destination lies inside a source ({path}); the backup would copy itself.': (
+        'Das Ziel liegt innerhalb einer Quelle ({path}); das Backup würde sich selbst kopieren.',
+        'La destination se trouve dans une source ({path}) ; la sauvegarde se copierait elle-même.',
+        'La destinazione si trova dentro un’origine ({path}); il backup copierebbe se stesso.'),
+    'The folder {path} is not empty and was not created by Pachul. Choose an empty folder as the destination.': (
+        'Der Ordner {path} ist nicht leer und wurde nicht von Pachul angelegt. Wähle einen leeren Ordner als Ziel.',
+        'Le dossier {path} n’est pas vide et n’a pas été créé par Pachul. Choisissez un dossier vide comme destination.',
+        'La cartella {path} non è vuota e non è stata creata da Pachul. Scegli una cartella vuota come destinazione.'),
+    'No write permission for the destination: {path}': (
+        'Keine Schreibrechte für das Ziel: {path}', 'Pas de droit d’écriture sur la destination : {path}', 'Nessun permesso di scrittura sulla destinazione: {path}'),
+    'Could not remove {name}: {err}': (
+        '{name} konnte nicht entfernt werden: {err}', 'Impossible de supprimer {name} : {err}', 'Impossibile rimuovere {name}: {err}'),
+    'Backup not found: {name}': ('Backup nicht gefunden: {name}', 'Sauvegarde introuvable : {name}', 'Backup non trovato: {name}'),
+    'A profile named "{name}" already exists (use --force to replace it).': (
+        'Ein Profil namens "{name}" existiert bereits (mit --force ersetzen).',
+        'Un profil nommé "{name}" existe déjà (utilisez --force pour le remplacer).',
+        'Esiste già un profilo chiamato "{name}" (usa --force per sostituirlo).'),
+    'A source lies inside the destination ({path}).': (
+        'Eine Quelle liegt innerhalb des Ziels ({path}).', 'Une source se trouve dans la destination ({path}).', 'Un’origine si trova dentro la destinazione ({path}).'),
+    'This folder belongs to the backup profile "{other}". Use --adopt to take it over.': (
+        'Dieser Ordner gehört zum Backup-Profil "{other}". Mit --adopt kannst du ihn übernehmen.',
+        'Ce dossier appartient au profil de sauvegarde "{other}". Utilisez --adopt pour le reprendre.',
+        'Questa cartella appartiene al profilo di backup "{other}". Usa --adopt per rilevarla.'),
+    'No backup run yet': ('Noch kein Backup gelaufen', 'Aucune sauvegarde exécutée', 'Nessun backup ancora eseguito'),
+    'failed': ('fehlgeschlagen', 'échec', 'non riuscito'),
+    'Backup (rsync)': ('Backup (rsync)', 'Sauvegarde (rsync)', 'Backup (rsync)'),
+    'Copies your files with rsync to another drive or folder. In snapshot mode every backup is a complete, browsable copy of its day, yet unchanged files take up no extra space — and old backups are removed automatically. In mirror mode there is a single copy that is kept up to date.': (
+        'Kopiert deine Dateien mit rsync auf ein anderes Laufwerk oder in einen anderen Ordner. Im Snapshot-Modus ist jedes Backup eine vollständige, durchsuchbare Kopie des jeweiligen Tages, doch unveränderte Dateien belegen keinen zusätzlichen Platz — alte Backups werden automatisch entfernt. Im Spiegel-Modus gibt es eine einzige Kopie, die aktuell gehalten wird.',
+        'Copie vos fichiers avec rsync vers un autre disque ou dossier. En mode instantané, chaque sauvegarde est une copie complète et consultable de sa journée, mais les fichiers inchangés ne prennent pas de place supplémentaire — et les anciennes sauvegardes sont supprimées automatiquement. En mode miroir, il n’y a qu’une seule copie, tenue à jour.',
+        'Copia i tuoi file con rsync su un’altra unità o cartella. In modalità snapshot ogni backup è una copia completa e consultabile di quel giorno, ma i file invariati non occupano spazio aggiuntivo — e i vecchi backup vengono rimossi automaticamente. In modalità mirror c’è una sola copia, tenuta aggiornata.'),
+    'Backup Profiles': ('Backup-Profile', 'Profils de sauvegarde', 'Profili di backup'),
+    'New Backup Profile…': ('Neues Backup-Profil…', 'Nouveau profil de sauvegarde…', 'Nuovo profilo di backup…'),
+    'Profile name (letters, digits, - _ .)': (
+        'Profilname (Buchstaben, Ziffern, - _ .)', 'Nom du profil (lettres, chiffres, - _ .)', 'Nome del profilo (lettere, cifre, - _ .)'),
+    'Start from': ('Ausgangspunkt', 'Point de départ', 'Punto di partenza'),
+    'Backup type': ('Backup-Art', 'Type de sauvegarde', 'Tipo di backup'),
+    'Backups to keep': ('Backups aufbewahren', 'Sauvegardes à conserver', 'Backup da conservare'),
+    'Older backups are removed automatically after a successful run.': (
+        'Ältere Backups werden nach einem erfolgreichen Lauf automatisch entfernt.',
+        'Les anciennes sauvegardes sont supprimées automatiquement après une exécution réussie.',
+        'I backup più vecchi vengono rimossi automaticamente dopo un’esecuzione riuscita.'),
+    'What to back up': ('Was gesichert wird', 'Que sauvegarder', 'Cosa salvare'),
+    'Add Folder…': ('Ordner hinzufügen…', 'Ajouter un dossier…', 'Aggiungi cartella…'),
+    'Add File…': ('Datei hinzufügen…', 'Ajouter un fichier…', 'Aggiungi file…'),
+    'Where to save': ('Wohin sichern', 'Où sauvegarder', 'Dove salvare'),
+    'Destination folder': ('Zielordner', 'Dossier de destination', 'Cartella di destinazione'),
+    'Choose…': ('Auswählen…', 'Choisir…', 'Scegli…'),
+    'Use an empty folder, ideally on another drive. Pachul refuses to write into a folder that already contains other files.': (
+        'Nimm einen leeren Ordner, am besten auf einem anderen Laufwerk. Pachul schreibt nicht in einen Ordner, der schon andere Dateien enthält.',
+        'Utilisez un dossier vide, idéalement sur un autre disque. Pachul refuse d’écrire dans un dossier qui contient déjà d’autres fichiers.',
+        'Usa una cartella vuota, meglio se su un’altra unità. Pachul rifiuta di scrivere in una cartella che contiene già altri file.'),
+    'Leave out': ('Auslassen', 'Exclure', 'Escludi'),
+    'Caches, trash and temporary data': (
+        'Caches, Papierkorb und temporäre Daten', 'Caches, corbeille et données temporaires', 'Cache, cestino e dati temporanei'),
+    'Skips folders like .cache, the trash and node_modules.': (
+        'Überspringt Ordner wie .cache, den Papierkorb und node_modules.',
+        'Ignore des dossiers comme .cache, la corbeille et node_modules.',
+        'Salta cartelle come .cache, il cestino e node_modules.'),
+    'System folders that never need saving': (
+        'Systemordner, die nie gesichert werden müssen', 'Dossiers système qu’il n’est jamais utile de sauvegarder', 'Cartelle di sistema che non servono mai nel backup'),
+    'Skips /proc, /sys, /dev, /tmp, /run, /mnt, /media and package caches.': (
+        'Überspringt /proc, /sys, /dev, /tmp, /run, /mnt, /media und Paket-Caches.',
+        'Ignore /proc, /sys, /dev, /tmp, /run, /mnt, /media et les caches de paquets.',
+        'Salta /proc, /sys, /dev, /tmp, /run, /mnt, /media e le cache dei pacchetti.'),
+    'More patterns to skip, separated by commas (e.g. *.iso, Downloads/)': (
+        'Weitere Muster zum Überspringen, durch Kommas getrennt (z. B. *.iso, Downloads/)',
+        'Autres motifs à ignorer, séparés par des virgules (p. ex. *.iso, Downloads/)',
+        'Altri modelli da saltare, separati da virgole (es. *.iso, Downloads/)'),
+    'Options': ('Optionen', 'Options', 'Opzioni'),
+    'Stay on one drive': ('Auf einem Laufwerk bleiben', 'Rester sur un seul disque', 'Resta su un’unica unità'),
+    'Do not follow folders into other drives or network shares.': (
+        'Ordnern nicht in andere Laufwerke oder Netzwerkfreigaben folgen.',
+        'Ne pas suivre les dossiers vers d’autres disques ou partages réseau.',
+        'Non seguire le cartelle verso altre unità o condivisioni di rete.'),
+    'Keep ACLs and extended attributes': (
+        'ACLs und erweiterte Attribute erhalten', 'Conserver les ACL et attributs étendus', 'Mantieni ACL e attributi estesi'),
+    'Needed for a faithful system backup; the destination drive must support them (not FAT/exFAT).': (
+        'Nötig für ein originalgetreues System-Backup; das Ziellaufwerk muss sie unterstützen (nicht FAT/exFAT).',
+        'Nécessaire pour une sauvegarde système fidèle ; le disque de destination doit les prendre en charge (pas FAT/exFAT).',
+        'Necessario per un backup di sistema fedele; l’unità di destinazione deve supportarli (non FAT/exFAT).'),
+    'Run with administrator rights': (
+        'Mit Administratorrechten ausführen', 'Exécuter avec les droits administrateur', 'Esegui con privilegi di amministratore'),
+    'Needed for system files and other users’ data. You will be asked for your password at every run.': (
+        'Nötig für Systemdateien und Daten anderer Benutzer. Bei jedem Lauf wird nach deinem Passwort gefragt.',
+        'Nécessaire pour les fichiers système et les données des autres utilisateurs. Votre mot de passe sera demandé à chaque exécution.',
+        'Necessario per i file di sistema e i dati di altri utenti. La password verrà richiesta a ogni esecuzione.'),
+    'Speed limit (KB/s)': ('Geschwindigkeitsbegrenzung (KB/s)', 'Limite de vitesse (Ko/s)', 'Limite di velocità (KB/s)'),
+    '0 means unlimited.': ('0 bedeutet unbegrenzt.', '0 signifie illimité.', '0 significa illimitato.'),
+    'Run automatically': ('Automatisch ausführen', 'Exécuter automatiquement', 'Esegui automaticamente'),
+    'Every hour': ('Jede Stunde', 'Toutes les heures', 'Ogni ora'),
+    'Every day': ('Jeden Tag', 'Tous les jours', 'Ogni giorno'),
+    'Every week': ('Jede Woche', 'Toutes les semaines', 'Ogni settimana'),
+    'Every month': ('Jeden Monat', 'Tous les mois', 'Ogni mese'),
+    'What to restore': ('Was wiederhergestellt wird', 'Que restaurer', 'Cosa ripristinare'),
+    'Backup': ('Backup', 'Sauvegarde', 'Backup'),
+    'Only this file or folder (original path, optional)': (
+        'Nur diese Datei oder dieser Ordner (Originalpfad, optional)',
+        'Uniquement ce fichier ou dossier (chemin d’origine, facultatif)',
+        'Solo questo file o cartella (percorso originale, facoltativo)'),
+    'File…': ('Datei…', 'Fichier…', 'File…'),
+    'Folder…': ('Ordner…', 'Dossier…', 'Cartella…'),
+    'Leave the path empty to restore everything in this backup.': (
+        'Lass den Pfad leer, um alles aus diesem Backup wiederherzustellen.',
+        'Laissez le chemin vide pour restaurer tout le contenu de cette sauvegarde.',
+        'Lascia vuoto il percorso per ripristinare tutto il contenuto di questo backup.'),
+    'Restore to': ('Wiederherstellen nach', 'Restaurer vers', 'Ripristina in'),
+    'Location': ('Ort', 'Emplacement', 'Posizione'),
+    'Folder to restore into': ('Zielordner für die Wiederherstellung', 'Dossier de restauration', 'Cartella di ripristino'),
+    'At the original location, files that differ are replaced by the backup version. The replaced versions are kept in ~/.local/share/pachul/restore-undo.': (
+        'Am ursprünglichen Ort werden abweichende Dateien durch die Backup-Version ersetzt. Die ersetzten Versionen bleiben in ~/.local/share/pachul/restore-undo erhalten.',
+        'À l’emplacement d’origine, les fichiers différents sont remplacés par la version sauvegardée. Les versions remplacées sont conservées dans ~/.local/share/pachul/restore-undo.',
+        'Nella posizione originale i file diversi vengono sostituiti dalla versione del backup. Le versioni sostituite restano in ~/.local/share/pachul/restore-undo.'),
+    'Preview': ('Vorschau', 'Aperçu', 'Anteprima'),
+    'Last run: {when} — {result}': (
+        'Letzter Lauf: {when} — {result}', 'Dernière exécution : {when} — {result}', 'Ultima esecuzione: {when} — {result}'),
+    'The backup tool needs the program “rsync”.': (
+        'Das Backup-Werkzeug braucht das Programm „rsync“.', 'L’outil de sauvegarde a besoin du programme « rsync ».', 'Lo strumento di backup richiede il programma «rsync».'),
+    'Install rsync': ('rsync installieren', 'Installer rsync', 'Installa rsync'),
+    'Snapshots': ('Snapshots', 'Instantanés', 'Snapshot'),
+    'Mirror': ('Spiegel', 'Miroir', 'Mirror'),
+    'Back Up Now': ('Jetzt sichern', 'Sauvegarder maintenant', 'Esegui backup ora'),
+    'Test Run (changes nothing)': (
+        'Testlauf (ändert nichts)', 'Test (ne modifie rien)', 'Prova (non modifica nulla)'),
+    'Restore…': ('Wiederherstellen…', 'Restaurer…', 'Ripristina…'),
+    'Edit…': ('Bearbeiten…', 'Modifier…', 'Modifica…'),
+    'Delete Profile…': ('Profil löschen…', 'Supprimer le profil…', 'Elimina profilo…'),
+    'New Backup Profile': ('Neues Backup-Profil', 'Nouveau profil de sauvegarde', 'Nuovo profilo di backup'),
+    'Edit Backup Profile': ('Backup-Profil bearbeiten', 'Modifier le profil de sauvegarde', 'Modifica profilo di backup'),
+    'No backups yet': ('Noch keine Backups', 'Aucune sauvegarde pour l’instant', 'Ancora nessun backup'),
+    'Choose from the backup': ('Aus dem Backup auswählen', 'Choisir dans la sauvegarde', 'Scegli dal backup'),
+    'Restore to the original location?': (
+        'Am ursprünglichen Ort wiederherstellen?', 'Restaurer à l’emplacement d’origine ?', 'Ripristinare nella posizione originale?'),
+    'Files that differ will be replaced by the backup version. The replaced versions are kept in ~/.local/share/pachul/restore-undo.': (
+        'Abweichende Dateien werden durch die Backup-Version ersetzt. Die ersetzten Versionen bleiben in ~/.local/share/pachul/restore-undo erhalten.',
+        'Les fichiers différents seront remplacés par la version sauvegardée. Les versions remplacées sont conservées dans ~/.local/share/pachul/restore-undo.',
+        'I file diversi verranno sostituiti dalla versione del backup. Le versioni sostituite restano in ~/.local/share/pachul/restore-undo.'),
+    'successful': ('erfolgreich', 'réussie', 'riuscita'),
+    'finished with warnings': ('mit Warnungen beendet', 'terminée avec des avertissements', 'terminata con avvisi'),
+    'rsync is not installed': ('rsync ist nicht installiert', 'rsync n’est pas installé', 'rsync non è installato'),
+    'Create a profile to choose what to back up and where to save it.': (
+        'Lege ein Profil an, um festzulegen, was und wohin gesichert wird.',
+        'Créez un profil pour choisir quoi sauvegarder et où l’enregistrer.',
+        'Crea un profilo per scegliere cosa salvare e dove.'),
+    'My home folder': ('Mein Home-Ordner', 'Mon dossier personnel', 'La mia cartella home'),
+    'Whole system (administrator)': ('Ganzes System (Administrator)', 'Système complet (administrateur)', 'Intero sistema (amministratore)'),
+    'Empty': ('Leer', 'Vide', 'Vuoto'),
+    'Snapshots — keep several versions': (
+        'Snapshots — mehrere Versionen aufbewahren', 'Instantanés — conserver plusieurs versions', 'Snapshot — conserva più versioni'),
+    'Mirror — one up-to-date copy': (
+        'Spiegel — eine aktuelle Kopie', 'Miroir — une copie à jour', 'Mirror — una copia aggiornata'),
+    'Add the folders or files you want to protect.': (
+        'Füge die Ordner oder Dateien hinzu, die du schützen willst.', 'Ajoutez les dossiers ou fichiers à protéger.', 'Aggiungi le cartelle o i file da proteggere.'),
+    'Add Folder': ('Ordner hinzufügen', 'Ajouter un dossier', 'Aggiungi cartella'),
+    'Add File': ('Datei hinzufügen', 'Ajouter un fichier', 'Aggiungi file'),
+    'Not chosen yet': ('Noch nicht gewählt', 'Pas encore choisi', 'Non ancora scelto'),
+    'Destination Folder': ('Zielordner', 'Dossier de destination', 'Cartella di destinazione'),
+    'Not available with administrator rights.': (
+        'Mit Administratorrechten nicht verfügbar.', 'Indisponible avec les droits administrateur.', 'Non disponibile con i privilegi di amministratore.'),
+    'Uses a systemd timer; missed runs are caught up at the next start.': (
+        'Nutzt einen systemd-Timer; verpasste Läufe werden beim nächsten Start nachgeholt.',
+        'Utilise un minuteur systemd ; les exécutions manquées sont rattrapées au prochain démarrage.',
+        'Usa un timer systemd; le esecuzioni mancate vengono recuperate al prossimo avvio.'),
+    'Restore: {name}': ('Wiederherstellen: {name}', 'Restauration : {name}', 'Ripristino: {name}'),
+    'Original location': ('Ursprünglicher Ort', 'Emplacement d’origine', 'Posizione originale'),
+    'Another folder': ('Anderer Ordner', 'Autre dossier', 'Altra cartella'),
+    'Restore Into': ('Wiederherstellen in', 'Restaurer dans', 'Ripristina in'),
+    'The path must be absolute (start with /).': (
+        'Der Pfad muss absolut sein (mit / beginnen).', 'Le chemin doit être absolu (commencer par /).', 'Il percorso deve essere assoluto (iniziare con /).'),
+    'Choose the folder to restore into.': (
+        'Wähle den Ordner für die Wiederherstellung.', 'Choisissez le dossier de restauration.', 'Scegli la cartella di ripristino.'),
+    'Delete profile “{name}”?': ('Profil „{name}“ löschen?', 'Supprimer le profil « {name} » ?', 'Eliminare il profilo «{name}»?'),
+    'Only the profile is removed. Backups already made in {dest} are kept.': (
+        'Nur das Profil wird entfernt. Bereits erstellte Backups in {dest} bleiben erhalten.',
+        'Seul le profil est supprimé. Les sauvegardes déjà faites dans {dest} sont conservées.',
+        'Viene rimosso solo il profilo. I backup già creati in {dest} vengono conservati.'),
+    'No backup profiles yet': ('Noch keine Backup-Profile', 'Aucun profil de sauvegarde pour l’instant', 'Ancora nessun profilo di backup'),
+    'Nothing chosen yet': ('Noch nichts ausgewählt', 'Rien de choisi pour l’instant', 'Ancora nulla di selezionato'),
+    'There is nothing to restore from {dest}. Run a backup first.': (
+        'In {dest} gibt es nichts wiederherzustellen. Führe zuerst ein Backup aus.',
+        'Il n’y a rien à restaurer depuis {dest}. Lancez d’abord une sauvegarde.',
+        'Non c’è nulla da ripristinare da {dest}. Esegui prima un backup.'),
+    '{n} backup(s) available': ('{n} Backup(s) vorhanden', '{n} sauvegarde(s) disponible(s)', '{n} backup disponibile/i'),
+    'Scheduled: {when}': ('Geplant: {when}', 'Planifié : {when}', 'Pianificato: {when}'),
+    'A profile named “{name}” already exists.': (
+        'Ein Profil namens „{name}“ existiert bereits.', 'Un profil nommé « {name} » existe déjà.', 'Esiste già un profilo chiamato «{name}».'),
+    'latest': ('neuestes', 'dernière', 'più recente'),
+    'Restore preview: {name}': ('Wiederherstellungs-Vorschau: {name}', 'Aperçu de la restauration : {name}', 'Anteprima del ripristino: {name}'),
+    'Backup: {name}': ('Backup: {name}', 'Sauvegarde : {name}', 'Backup: {name}'),
+    'Backup test: {name}': ('Backup-Test: {name}', 'Test de sauvegarde : {name}', 'Prova di backup: {name}'),
+    'Backup (rsync)…': ('Backup (rsync)…', 'Sauvegarde (rsync)…', 'Backup (rsync)…'),
+    'Skip hidden files and folders': (
+        'Versteckte Dateien und Ordner überspringen',
+        'Ignorer les fichiers et dossiers cachés',
+        'Salta file e cartelle nascosti'),
+    'On: everything whose name starts with a dot (e.g. .config, .mozilla, .ssh) is NOT backed up. Off: hidden items ARE backed up.': (
+        'Ein: alles, dessen Name mit einem Punkt beginnt (z. B. .config, .mozilla, .ssh), wird NICHT gesichert. Aus: versteckte Elemente werden gesichert.',
+        'Activé : tout ce dont le nom commence par un point (p. ex. .config, .mozilla, .ssh) n’est PAS sauvegardé. Désactivé : les éléments cachés SONT sauvegardés.',
+        'Attivo: tutto ciò il cui nome inizia con un punto (es. .config, .mozilla, .ssh) NON viene salvato. Disattivo: gli elementi nascosti VENGONO salvati.'),
+    'Hidden items contain your program settings and data, for example .config, .mozilla or .ssh. Turn this on only if you do not need them in the backup.': (
+        'Versteckte Elemente enthalten deine Programm-Einstellungen und -Daten, z. B. .config, .mozilla oder .ssh. Schalte dies nur ein, wenn du sie nicht im Backup brauchst.',
+        'Les éléments cachés contiennent vos réglages et données de programmes, p. ex. .config, .mozilla ou .ssh. N’activez cette option que si vous n’en avez pas besoin dans la sauvegarde.',
+        'Gli elementi nascosti contengono impostazioni e dati dei programmi, ad es. .config, .mozilla o .ssh. Attiva questa opzione solo se non ti servono nel backup.'),
+    'Skip caches, trash and temporary data': (
+        'Caches, Papierkorb und temporäre Daten überspringen',
+        'Ignorer caches, corbeille et données temporaires',
+        'Salta cache, cestino e dati temporanei'),
+    'On: only .cache, .thumbnails, the trash, .var/app/*/cache, node_modules and __pycache__ are NOT backed up. Other hidden folders (e.g. .config) are still backed up.': (
+        'Ein: nur .cache, .thumbnails, der Papierkorb, .var/app/*/cache, node_modules und __pycache__ werden NICHT gesichert. Andere versteckte Ordner (z. B. .config) werden weiterhin gesichert.',
+        'Activé : seuls .cache, .thumbnails, la corbeille, .var/app/*/cache, node_modules et __pycache__ ne sont PAS sauvegardés. Les autres dossiers cachés (p. ex. .config) le sont toujours.',
+        'Attivo: solo .cache, .thumbnails, il cestino, .var/app/*/cache, node_modules e __pycache__ NON vengono salvati. Le altre cartelle nascoste (es. .config) vengono comunque salvate.'),
+    'Skips only the named cache and trash folders. To skip all hidden folders, use the option “Skip hidden files and folders”.': (
+        'Überspringt nur die genannten Cache- und Papierkorb-Ordner. Um alle versteckten Ordner zu überspringen, nutze die Option „Versteckte Dateien und Ordner überspringen“.',
+        'Ignore uniquement les dossiers de cache et de corbeille cités. Pour ignorer tous les dossiers cachés, utilisez l’option « Ignorer les fichiers et dossiers cachés ».',
+        'Salta solo le cartelle di cache e cestino indicate. Per saltare tutte le cartelle nascoste usa l’opzione «Salta file e cartelle nascosti».'),
+    'Skip system folders that never need saving': (
+        'Systemordner überspringen, die nie gesichert werden müssen',
+        'Ignorer les dossiers système qui n’ont jamais besoin d’être sauvegardés',
+        'Salta le cartelle di sistema che non servono nel backup'),
+    'On: /proc, /sys, /dev, /tmp, /run, /mnt, /media and package caches are NOT backed up.': (
+        'Ein: /proc, /sys, /dev, /tmp, /run, /mnt, /media und Paket-Caches werden NICHT gesichert.',
+        'Activé : /proc, /sys, /dev, /tmp, /run, /mnt, /media et les caches de paquets ne sont PAS sauvegardés.',
+        'Attivo: /proc, /sys, /dev, /tmp, /run, /mnt, /media e le cache dei pacchetti NON vengono salvati.'),
+    'These folders only hold temporary or virtual data, or other drives. They are not useful in a backup.': (
+        'Diese Ordner enthalten nur temporäre oder virtuelle Daten oder andere Laufwerke. Im Backup sind sie nutzlos.',
+        'Ces dossiers ne contiennent que des données temporaires ou virtuelles, ou d’autres disques. Ils sont inutiles dans une sauvegarde.',
+        'Queste cartelle contengono solo dati temporanei o virtuali, oppure altre unità. Nel backup sono inutili.'),
+    'Files and folders matching these patterns are NOT backed up. Example: *.iso skips all ISO images, Downloads/ skips every folder named Downloads.': (
+        'Dateien und Ordner, die zu diesen Mustern passen, werden NICHT gesichert. Beispiel: *.iso überspringt alle ISO-Abbilder, Downloads/ überspringt jeden Ordner namens Downloads.',
+        'Les fichiers et dossiers correspondant à ces motifs ne sont PAS sauvegardés. Exemple : *.iso ignore toutes les images ISO, Downloads/ ignore chaque dossier nommé Downloads.',
+        'I file e le cartelle che corrispondono a questi modelli NON vengono salvati. Esempio: *.iso salta tutte le immagini ISO, Downloads/ salta ogni cartella chiamata Downloads.'),
+    'Skip other drives and network shares': (
+        'Andere Laufwerke und Netzwerkfreigaben überspringen',
+        'Ignorer les autres disques et partages réseau',
+        'Salta altre unità e condivisioni di rete'),
+    'On: drives and network shares mounted inside the backed-up folders are NOT backed up.': (
+        'Ein: Laufwerke und Netzwerkfreigaben, die in den gesicherten Ordnern eingehängt sind, werden NICHT gesichert.',
+        'Activé : les disques et partages réseau montés dans les dossiers sauvegardés ne sont PAS sauvegardés.',
+        'Attivo: le unità e le condivisioni di rete montate nelle cartelle salvate NON vengono salvate.'),
+    'Prevents the backup from running into USB drives or network shares that are mounted inside your folders.': (
+        'Verhindert, dass das Backup in USB-Laufwerke oder Netzwerkfreigaben hineinläuft, die in deinen Ordnern eingehängt sind.',
+        'Empêche la sauvegarde de descendre dans des disques USB ou partages réseau montés dans vos dossiers.',
+        'Impedisce al backup di entrare in unità USB o condivisioni di rete montate nelle tue cartelle.'),
+    'The source {path} is hidden itself, but hidden files and folders are set to be skipped. Turn that option off or remove this source.': (
+        'Die Quelle {path} ist selbst versteckt, aber versteckte Dateien und Ordner sollen übersprungen werden. Schalte diese Option aus oder entferne die Quelle.',
+        'La source {path} est elle-même cachée, mais les fichiers et dossiers cachés sont ignorés. Désactivez cette option ou retirez la source.',
+        'L’origine {path} è essa stessa nascosta, ma file e cartelle nascosti sono esclusi. Disattiva l’opzione o rimuovi l’origine.'),
+    'Starts this backup now. The progress is shown in the terminal panel.': (
+        'Startet dieses Backup jetzt. Der Fortschritt erscheint im Terminal-Bereich.',
+        'Lance cette sauvegarde maintenant. La progression s’affiche dans le panneau du terminal.',
+        'Avvia ora questo backup. L’avanzamento appare nel pannello del terminale.'),
+    'More actions for this profile': (
+        'Weitere Aktionen für dieses Profil',
+        'Autres actions pour ce profil',
+        'Altre azioni per questo profilo'),
+    'Shows what would be copied or deleted, without changing anything.': (
+        'Zeigt, was kopiert oder gelöscht würde, ohne etwas zu ändern.',
+        'Montre ce qui serait copié ou supprimé, sans rien modifier.',
+        'Mostra cosa verrebbe copiato o eliminato, senza modificare nulla.'),
+    'Copy files from a backup back to their original place or to another folder.': (
+        'Dateien aus einem Backup an den Originalort oder in einen anderen Ordner zurückkopieren.',
+        'Recopier des fichiers d’une sauvegarde vers leur emplacement d’origine ou un autre dossier.',
+        'Ricopia i file da un backup nella posizione originale o in un’altra cartella.'),
+    'Change what is backed up, where it is saved and what is left out.': (
+        'Ändern, was gesichert wird, wohin gespeichert wird und was ausgelassen wird.',
+        'Modifier ce qui est sauvegardé, où et ce qui est ignoré.',
+        'Modifica cosa viene salvato, dove e cosa viene escluso.'),
+    'Removes only this profile. Backups that already exist are kept.': (
+        'Entfernt nur dieses Profil. Bereits vorhandene Backups bleiben erhalten.',
+        'Supprime uniquement ce profil. Les sauvegardes existantes sont conservées.',
+        'Rimuove solo questo profilo. I backup già esistenti restano.'),
+    'Create a new backup profile: choose what to back up and where to save it.': (
+        'Neues Backup-Profil anlegen: festlegen, was gesichert wird und wohin.',
+        'Créer un profil de sauvegarde : choisir quoi sauvegarder et où.',
+        'Crea un profilo di backup: scegli cosa salvare e dove.'),
+    'Short name of this backup profile. It cannot be changed afterwards.': (
+        'Kurzer Name dieses Backup-Profils. Er lässt sich nachträglich nicht ändern.',
+        'Nom court de ce profil de sauvegarde. Il ne peut plus être modifié ensuite.',
+        'Nome breve di questo profilo di backup. Non può essere modificato in seguito.'),
+    'Fills in sensible settings for the chosen use. You can change everything afterwards.': (
+        'Füllt sinnvolle Einstellungen für den gewählten Zweck aus. Du kannst danach alles ändern.',
+        'Remplit des réglages adaptés à l’usage choisi. Vous pouvez tout modifier ensuite.',
+        'Compila impostazioni adatte all’uso scelto. Puoi modificare tutto in seguito.'),
+    'Snapshots: every run creates a new dated folder and keeps older versions. Mirror: one single copy that always matches the original — files you delete in the original are deleted from the backup, too.': (
+        'Snapshots: jeder Lauf erstellt einen neuen, datierten Ordner und behält ältere Versionen. Spiegel: eine einzige Kopie, die immer dem Original entspricht — Dateien, die du im Original löschst, werden auch aus dem Backup gelöscht.',
+        'Instantanés : chaque exécution crée un nouveau dossier daté et conserve les anciennes versions. Miroir : une seule copie toujours identique à l’original — les fichiers supprimés dans l’original le sont aussi dans la sauvegarde.',
+        'Snapshot: ogni esecuzione crea una nuova cartella con data e conserva le versioni precedenti. Mirror: un’unica copia sempre uguale all’originale — i file eliminati nell’originale vengono eliminati anche dal backup.'),
+    'How many dated backups are kept. After a successful run the oldest ones are deleted.': (
+        'Wie viele datierte Backups behalten werden. Nach einem erfolgreichen Lauf werden die ältesten gelöscht.',
+        'Combien de sauvegardes datées sont conservées. Après une exécution réussie, les plus anciennes sont supprimées.',
+        'Quanti backup con data vengono conservati. Dopo un’esecuzione riuscita i più vecchi vengono eliminati.'),
+    'Remove this entry from the backup list. The original is not touched.': (
+        'Diesen Eintrag aus der Backup-Liste entfernen. Das Original bleibt unberührt.',
+        'Retirer cette entrée de la liste de sauvegarde. L’original n’est pas modifié.',
+        'Rimuovi questa voce dall’elenco del backup. L’originale non viene toccato.'),
+    'Choose a folder that is included in the backup.': (
+        'Einen Ordner wählen, der ins Backup aufgenommen wird.',
+        'Choisir un dossier à inclure dans la sauvegarde.',
+        'Scegli una cartella da includere nel backup.'),
+    'Choose a single file that is included in the backup.': (
+        'Eine einzelne Datei wählen, die ins Backup aufgenommen wird.',
+        'Choisir un fichier à inclure dans la sauvegarde.',
+        'Scegli un singolo file da includere nel backup.'),
+    'Choose the folder where the backup is saved, ideally on another drive.': (
+        'Den Ordner wählen, in dem das Backup gespeichert wird, am besten auf einem anderen Laufwerk.',
+        'Choisir le dossier où la sauvegarde est enregistrée, idéalement sur un autre disque.',
+        'Scegli la cartella in cui salvare il backup, meglio su un’altra unità.'),
+    'The folder where the backup is saved.': (
+        'Der Ordner, in dem das Backup gespeichert wird.',
+        'Le dossier où la sauvegarde est enregistrée.',
+        'La cartella in cui viene salvato il backup.'),
+    'Also copies access rights (ACLs) and extended attributes. Recommended for system backups; not supported by FAT/exFAT drives.': (
+        'Kopiert auch Zugriffsrechte (ACLs) und erweiterte Attribute. Empfohlen für System-Backups; FAT/exFAT-Laufwerke unterstützen das nicht.',
+        'Copie aussi les droits d’accès (ACL) et les attributs étendus. Recommandé pour les sauvegardes système ; non pris en charge par FAT/exFAT.',
+        'Copia anche i diritti di accesso (ACL) e gli attributi estesi. Consigliato per i backup di sistema; non supportato da FAT/exFAT.'),
+    'Allows backing up system files and other users’ data. The password is asked at every run, so this cannot be combined with automatic runs.': (
+        'Erlaubt, Systemdateien und Daten anderer Benutzer zu sichern. Das Passwort wird bei jedem Lauf abgefragt, daher ist dies nicht mit automatischen Läufen kombinierbar.',
+        'Permet de sauvegarder des fichiers système et les données d’autres utilisateurs. Le mot de passe est demandé à chaque exécution, donc incompatible avec les exécutions automatiques.',
+        'Permette di salvare file di sistema e dati di altri utenti. La password viene chiesta a ogni esecuzione, quindi non è combinabile con l’esecuzione automatica.'),
+    'Limits the copy speed so the computer stays responsive. 0 means no limit.': (
+        'Begrenzt die Kopiergeschwindigkeit, damit der Computer reaktionsfähig bleibt. 0 bedeutet unbegrenzt.',
+        'Limite la vitesse de copie pour que l’ordinateur reste réactif. 0 signifie illimité.',
+        'Limita la velocità di copia per mantenere il computer reattivo. 0 significa illimitato.'),
+    'Starts this backup automatically at the chosen interval, without asking.': (
+        'Startet dieses Backup automatisch im gewählten Intervall, ohne Nachfrage.',
+        'Lance cette sauvegarde automatiquement à l’intervalle choisi, sans demander.',
+        'Avvia questo backup automaticamente all’intervallo scelto, senza chiedere.'),
+    'Also delete skipped items from the existing backup': (
+        'Übersprungene Elemente auch aus dem vorhandenen Backup löschen',
+        'Supprimer aussi de la sauvegarde existante les éléments ignorés',
+        'Elimina anche dal backup esistente gli elementi saltati'),
+    'On: everything skipped by the options above is also REMOVED from the backup copy if it is already there. Off: items saved earlier stay in the backup.': (
+        'Ein: alles, was durch die Optionen oben übersprungen wird, wird auch aus der Backup-Kopie ENTFERNT, falls es dort schon liegt. Aus: früher gesicherte Elemente bleiben im Backup.',
+        'Activé : tout ce qui est ignoré par les options ci-dessus est aussi SUPPRIMÉ de la copie de sauvegarde s’il s’y trouve déjà. Désactivé : les éléments sauvegardés auparavant restent dans la sauvegarde.',
+        'Attivo: tutto ciò che viene saltato dalle opzioni sopra viene anche RIMOSSO dalla copia di backup, se già presente. Disattivo: gli elementi salvati in precedenza restano nel backup.'),
+    'Only for the Mirror type. Use “Test Run” first: it lists every file that would be deleted. Deleted items cannot be restored from the backup.': (
+        'Nur für die Art „Spiegel“. Mache zuerst einen Testlauf: Er listet jede Datei auf, die gelöscht würde. Gelöschte Elemente lassen sich nicht aus dem Backup wiederherstellen.',
+        'Uniquement pour le type « Miroir ». Faites d’abord un test : il liste chaque fichier qui serait supprimé. Les éléments supprimés ne peuvent pas être restaurés depuis la sauvegarde.',
+        'Solo per il tipo «Mirror». Esegui prima una prova: elenca ogni file che verrebbe eliminato. Gli elementi eliminati non possono essere ripristinati dal backup.'),
+    'The destination uses the {fs} file system. It cannot store Linux permissions, symbolic links and hardlinks, and files over 4 GB fail on FAT32. For a reliable backup use a drive formatted with ext4 or btrfs.': (
+        'Das Ziel verwendet das Dateisystem {fs}. Es kann keine Linux-Rechte, symbolischen Links und Hardlinks speichern, und unter FAT32 scheitern Dateien über 4 GB. Für ein zuverlässiges Backup nimm ein Laufwerk mit ext4 oder btrfs.',
+        'La destination utilise le système de fichiers {fs}. Il ne peut pas stocker les droits Linux, les liens symboliques ni les liens physiques, et les fichiers de plus de 4 Go échouent sous FAT32. Pour une sauvegarde fiable, utilisez un disque formaté en ext4 ou btrfs.',
+        'La destinazione usa il file system {fs}. Non può memorizzare permessi Linux, collegamenti simbolici e hard link, e su FAT32 i file oltre 4 GB falliscono. Per un backup affidabile usa un’unità formattata ext4 o btrfs.'),
+    'Only {free} are free on the destination drive.': (
+        'Auf dem Ziel-Laufwerk sind nur noch {free} frei.',
+        'Il ne reste que {free} sur le disque de destination.',
+        'Sull’unità di destinazione restano solo {free} liberi.'),
+    'Destination: {fs} file system, {free} free.': (
+        'Ziel: Dateisystem {fs}, {free} frei.',
+        'Destination : système de fichiers {fs}, {free} libres.',
+        'Destinazione: file system {fs}, {free} liberi.'),
+    'This error usually comes from the destination side: drive full, drive disconnected or asleep, or a file system that cannot store the files. Check the free space and the file system with:  df -hT {dest}': (
+        'Dieser Fehler kommt meist von der Zielseite: Laufwerk voll, Laufwerk getrennt oder eingeschlafen, oder ein Dateisystem, das die Dateien nicht speichern kann. Freien Platz und Dateisystem prüfst du mit:  df -hT {dest}',
+        'Cette erreur vient généralement de la destination : disque plein, disque déconnecté ou en veille, ou système de fichiers incapable de stocker les fichiers. Vérifiez l’espace libre et le système de fichiers avec :  df -hT {dest}',
+        'Questo errore di solito viene dal lato destinazione: unità piena, scollegata o in standby, oppure un file system che non può memorizzare i file. Controlla spazio libero e file system con:  df -hT {dest}'),
+    'Folders to skip': (
+        'Ordner überspringen',
+        'Dossiers à ignorer',
+        'Cartelle da saltare'),
+    'Folders chosen here are NOT backed up, including everything inside them. They must lie inside one of the folders listed under “What to back up”.': (
+        'Hier gewählte Ordner werden samt Inhalt NICHT gesichert. Sie müssen in einem der Ordner liegen, die unter „Was gesichert wird“ stehen.',
+        'Les dossiers choisis ici ne sont PAS sauvegardés, contenu compris. Ils doivent se trouver dans l’un des dossiers listés sous « Quoi sauvegarder ».',
+        'Le cartelle scelte qui NON vengono salvate, con tutto il loro contenuto. Devono trovarsi in una delle cartelle elencate sotto «Cosa salvare».'),
+    'No folders skipped': (
+        'Keine Ordner übersprungen',
+        'Aucun dossier ignoré',
+        'Nessuna cartella saltata'),
+    'Use “Add Folder to Skip…” to leave out folders such as Downloads or a games library.': (
+        'Mit „Ordner zum Überspringen hinzufügen…“ lässt du Ordner wie Downloads oder eine Spielebibliothek aus.',
+        'Avec « Ajouter un dossier à ignorer… », excluez des dossiers comme Téléchargements ou une bibliothèque de jeux.',
+        'Con «Aggiungi cartella da saltare…» escludi cartelle come Download o una libreria di giochi.'),
+    'Add Folder to Skip…': (
+        'Ordner zum Überspringen hinzufügen…',
+        'Ajouter un dossier à ignorer…',
+        'Aggiungi cartella da saltare…'),
+    'Folder to Skip': (
+        'Ordner zum Überspringen',
+        'Dossier à ignorer',
+        'Cartella da saltare'),
+    'Choose a folder that is left out of the backup, including everything inside it.': (
+        'Einen Ordner wählen, der samt Inhalt aus dem Backup ausgelassen wird.',
+        'Choisir un dossier exclu de la sauvegarde, contenu compris.',
+        'Scegli una cartella esclusa dal backup, con tutto il suo contenuto.'),
+    'Stop skipping this folder. It will be backed up again.': (
+        'Diesen Ordner nicht mehr überspringen. Er wird wieder gesichert.',
+        'Ne plus ignorer ce dossier. Il sera de nouveau sauvegardé.',
+        'Non saltare più questa cartella. Verrà di nuovo salvata.'),
+    'File patterns to skip': (
+        'Dateimuster überspringen',
+        'Motifs de fichiers à ignorer',
+        'Modelli di file da saltare'),
+    'Suggestions — click to add or remove:': (
+        'Vorschläge — zum Hinzufügen oder Entfernen anklicken:',
+        'Suggestions — cliquez pour ajouter ou retirer :',
+        'Suggerimenti — clicca per aggiungere o rimuovere:'),
+    'Virtual machine disks': (
+        'Festplatten virtueller Maschinen',
+        'Disques de machines virtuelles',
+        'Dischi di macchine virtuali'),
+    'Python environments': (
+        'Python-Umgebungen',
+        'Environnements Python',
+        'Ambienti Python'),
+    'Disk images, often several GB each.': (
+        'Datenträger-Abbilder, oft mehrere GB gross.',
+        'Images disque, souvent de plusieurs Go.',
+        'Immagini disco, spesso di diversi GB.'),
+    'Raw disk images, often very large.': (
+        'Rohe Datenträger-Abbilder, oft sehr gross.',
+        'Images disque brutes, souvent très volumineuses.',
+        'Immagini disco grezze, spesso molto grandi.'),
+    'Virtual machine disks (VirtualBox, VMware, QEMU), often tens of GB.': (
+        'Festplatten virtueller Maschinen (VirtualBox, VMware, QEMU), oft mehrere zehn GB gross.',
+        'Disques de machines virtuelles (VirtualBox, VMware, QEMU), souvent des dizaines de Go.',
+        'Dischi di macchine virtuali (VirtualBox, VMware, QEMU), spesso decine di GB.'),
+    'Every folder named Downloads.': (
+        'Jeder Ordner namens Downloads.',
+        'Chaque dossier nommé Downloads.',
+        'Ogni cartella chiamata Downloads.'),
+    'Temporary files (*.tmp and *.temp).': (
+        'Temporäre Dateien (*.tmp und *.temp).',
+        'Fichiers temporaires (*.tmp et *.temp).',
+        'File temporanei (*.tmp e *.temp).'),
+    'Backup copies left behind by text editors.': (
+        'Sicherungskopien, die Texteditoren hinterlassen.',
+        'Copies de secours laissées par les éditeurs de texte.',
+        'Copie di backup lasciate dagli editor di testo.'),
+    'Unfinished downloads (*.part and *.crdownload).': (
+        'Unfertige Downloads (*.part und *.crdownload).',
+        'Téléchargements inachevés (*.part et *.crdownload).',
+        'Download incompleti (*.part e *.crdownload).'),
+    'Log files.': (
+        'Protokolldateien.',
+        'Fichiers journaux.',
+        'File di log.'),
+    'Steam game files. They can be downloaded again.': (
+        'Steam-Spieldateien. Sie lassen sich erneut herunterladen.',
+        'Fichiers de jeux Steam. Ils peuvent être retéléchargés.',
+        'File dei giochi Steam. Si possono scaricare di nuovo.'),
+    'Python virtual environments (.venv/ and venv/). They can be recreated.': (
+        'Python-Umgebungen (.venv/ und venv/). Sie lassen sich neu erstellen.',
+        'Environnements virtuels Python (.venv/ et venv/). Ils peuvent être recréés.',
+        'Ambienti virtuali Python (.venv/ e venv/). Si possono ricreare.'),
+    'Thumbnail and folder caches created by Windows and macOS.': (
+        'Vorschaubild- und Ordner-Caches von Windows und macOS.',
+        'Caches de miniatures et de dossiers créés par Windows et macOS.',
+        'Cache di miniature e cartelle create da Windows e macOS.'),
+    'The folder to skip {path} contains a whole backup source. Remove the source instead.': (
+        'Der zu überspringende Ordner {path} enthält eine ganze Backup-Quelle. Entferne stattdessen die Quelle.',
+        'Le dossier à ignorer {path} contient une source de sauvegarde entière. Retirez plutôt la source.',
+        'La cartella da saltare {path} contiene un’intera origine del backup. Rimuovi invece l’origine.'),
+    'The folder to skip {path} is not inside any folder under “What to back up”.': (
+        'Der zu überspringende Ordner {path} liegt in keinem Ordner unter „Was gesichert wird“.',
+        'Le dossier à ignorer {path} ne se trouve dans aucun dossier sous « Quoi sauvegarder ».',
+        'La cartella da saltare {path} non si trova in nessuna cartella sotto «Cosa salvare».'),
+    'Calculating the space needed (reading the source folders)…': (
+        'Benötigter Platz wird berechnet (Quellordner werden gelesen)…',
+        'Calcul de l’espace nécessaire (lecture des dossiers source)…',
+        'Calcolo dello spazio necessario (lettura delle cartelle di origine)…'),
+    'The space needed could not be calculated. The backup continues without this check.': (
+        'Der benötigte Platz konnte nicht berechnet werden. Das Backup läuft ohne diese Prüfung weiter.',
+        'L’espace nécessaire n’a pas pu être calculé. La sauvegarde continue sans cette vérification.',
+        'Impossibile calcolare lo spazio necessario. Il backup prosegue senza questo controllo.'),
+    'Space needed: about {need} (including a safety margin), free on the destination: {free}.': (
+        'Benötigter Platz: etwa {need} (inklusive Sicherheitszuschlag), frei auf dem Ziel: {free}.',
+        'Espace nécessaire : environ {need} (marge de sécurité incluse), libre sur la destination : {free}.',
+        'Spazio necessario: circa {need} (margine di sicurezza incluso), libero sulla destinazione: {free}.'),
+    'Not enough space on the destination: about {need} are needed, but only {free} are free. Free up space, choose a larger drive or skip more folders. To start anyway, run the backup on the command line with --skip-space-check.': (
+        'Nicht genug Platz auf dem Ziel: Es werden etwa {need} benötigt, aber nur {free} sind frei. Schaffe Platz, wähle ein grösseres Laufwerk oder überspringe weitere Ordner. Um trotzdem zu starten, führe das Backup auf der Kommandozeile mit --skip-space-check aus.',
+        'Pas assez d’espace sur la destination : environ {need} sont nécessaires, mais seulement {free} sont libres. Libérez de l’espace, choisissez un disque plus grand ou ignorez d’autres dossiers. Pour démarrer quand même, lancez la sauvegarde en ligne de commande avec --skip-space-check.',
+        'Spazio insufficiente sulla destinazione: servono circa {need}, ma sono liberi solo {free}. Libera spazio, scegli un’unità più grande o salta altre cartelle. Per avviare comunque, esegui il backup da riga di comando con --skip-space-check.'),
+    'There is enough space on the destination.': (
+        'Auf dem Ziel ist genug Platz vorhanden.',
+        'Il y a assez d’espace sur la destination.',
+        'Sulla destinazione c’è spazio sufficiente.'),
+    'Check Space…': (
+        'Platz prüfen…',
+        'Vérifier l’espace…',
+        'Controlla spazio…'),
+    'Space check: {name}': (
+        'Platzprüfung: {name}',
+        'Vérification de l’espace : {name}',
+        'Controllo spazio: {name}'),
+    'Calculates how much space the next backup needs and compares it with the free space on the destination. Nothing is copied.': (
+        'Berechnet, wie viel Platz das nächste Backup braucht, und vergleicht es mit dem freien Platz auf dem Ziel. Es wird nichts kopiert.',
+        'Calcule l’espace dont la prochaine sauvegarde a besoin et le compare à l’espace libre sur la destination. Rien n’est copié.',
+        'Calcola quanto spazio serve al prossimo backup e lo confronta con lo spazio libero sulla destinazione. Non viene copiato nulla.'),
+    'What are restore points? Click for an explanation.': (
+        'Was sind Wiederherstellungspunkte? Klicken für eine Erklärung.',
+        'Que sont les points de restauration ? Cliquez pour une explication.',
+        'Cosa sono i punti di ripristino? Clicca per una spiegazione.'),
+    'What are restore points?': (
+        'Was sind Wiederherstellungspunkte?',
+        'Que sont les points de restauration ?',
+        'Cosa sono i punti di ripristino?'),
+    'A restore point is a saved state of your system (the root file system). If an update or a change breaks something, you can go back to that state.\n\n“New” creates a restore point by hand. If “Restore point before system upgrades” is turned on in the preferences, one is also created automatically before each system upgrade. “Show all” also lists snapshots made by Snapper and Timeshift.\n\nRestoring affects the system only: /home (your own files) and a separate /boot partition are not rolled back, and a restart is required. Restore points are not a backup of your files and do not protect against a drive failure — use “Backup” for that.': (
+        'Ein Wiederherstellungspunkt ist ein gespeicherter Zustand deines Systems (des Root-Dateisystems). Wenn ein Update oder eine Änderung etwas kaputt macht, kannst du zu diesem Zustand zurückkehren.\n\n„Neu“ legt von Hand einen Wiederherstellungspunkt an. Ist in den Einstellungen „Wiederherstellungspunkt vor System-Upgrades“ eingeschaltet, entsteht vor jedem System-Upgrade zusätzlich automatisch einer. „Alle anzeigen“ listet auch Snapshots von Snapper und Timeshift auf.\n\nDie Wiederherstellung betrifft nur das System: /home (deine eigenen Dateien) und eine separate /boot-Partition werden nicht zurückgesetzt, und ein Neustart ist nötig. Wiederherstellungspunkte sind keine Sicherung deiner Dateien und schützen nicht vor einem Laufwerksausfall — dafür gibt es „Backup“.',
+        'Un point de restauration est un état enregistré de votre système (le système de fichiers racine). Si une mise à jour ou une modification casse quelque chose, vous pouvez revenir à cet état.\n\n« Nouveau » crée un point de restauration manuellement. Si « Point de restauration avant les mises à niveau du système » est activé dans les préférences, un point est aussi créé automatiquement avant chaque mise à niveau. « Tout afficher » liste aussi les instantanés de Snapper et Timeshift.\n\nLa restauration ne concerne que le système : /home (vos propres fichiers) et une partition /boot séparée ne sont pas restaurés, et un redémarrage est nécessaire. Les points de restauration ne sont pas une sauvegarde de vos fichiers et ne protègent pas contre la panne d’un disque — utilisez « Sauvegarde » pour cela.',
+        'Un punto di ripristino è uno stato salvato del sistema (il file system root). Se un aggiornamento o una modifica rompe qualcosa, puoi tornare a quello stato.\n\n«Nuovo» crea un punto di ripristino a mano. Se nelle preferenze è attivo «Punto di ripristino prima degli aggiornamenti di sistema», ne viene creato uno anche automaticamente prima di ogni aggiornamento. «Mostra tutto» elenca anche gli snapshot di Snapper e Timeshift.\n\nIl ripristino riguarda solo il sistema: /home (i tuoi file) e una partizione /boot separata non vengono ripristinati, ed è necessario un riavvio. I punti di ripristino non sono un backup dei tuoi file e non proteggono da un guasto del disco — per questo c’è «Backup».'),
+    'Close': (
+        'Schliessen',
+        'Fermer',
+        'Chiudi'),
+    'Creates a restore point of the system now': (
+        'Legt jetzt einen Wiederherstellungspunkt des Systems an',
+        'Crée maintenant un point de restauration du système',
+        'Crea ora un punto di ripristino del sistema'),
+    'Settings of the snapshot program, e.g. automatic restore points': (
+        'Einstellungen des Snapshot-Programms, z. B. automatische Wiederherstellungspunkte',
+        'Réglages du programme d’instantanés, p. ex. points de restauration automatiques',
+        'Impostazioni del programma di snapshot, ad es. punti di ripristino automatici'),
+    'Deletes only this restore point. Your files and the running system are not changed.': (
+        'Löscht nur diesen Wiederherstellungspunkt. Deine Dateien und das laufende System bleiben unverändert.',
+        'Supprime uniquement ce point de restauration. Vos fichiers et le système en cours ne sont pas modifiés.',
+        'Elimina solo questo punto di ripristino. I tuoi file e il sistema in uso non vengono modificati.'),
+    'Resets the system to this restore point. A restart is required; /home is not rolled back.': (
+        'Setzt das System auf diesen Wiederherstellungspunkt zurück. Ein Neustart ist nötig; /home wird nicht zurückgesetzt.',
+        'Remet le système à ce point de restauration. Un redémarrage est nécessaire ; /home n’est pas restauré.',
+        'Riporta il sistema a questo punto di ripristino. È necessario un riavvio; /home non viene ripristinato.'),
+    'System restore': (
+        'Systemwiederherstellung',
+        'Restauration du système',
+        'Ripristino di sistema'),
+    'System restore…': (
+        'Systemwiederherstellung…',
+        'Restauration du système…',
+        'Ripristino di sistema…'),
+    'Overwrite existing backup?': (
+        'Bestehendes Backup überschreiben?', 'Écraser la sauvegarde existante ?', 'Sovrascrivere il backup esistente?'),
+    'Overwrite': ('Überschreiben', 'Écraser', 'Sovrascrivi'),
+    'Continue': ('Fortfahren', 'Continuer', 'Continua'),
+    'The folder {dest} already contains {n} item(s) ({examples}) and was not created by Pachul.\n\nIf you continue, it becomes the backup folder of this profile: files there that do not exist in the original are deleted, and changed files are overwritten.': (
+        'Der Ordner {dest} enthält bereits {n} Eintrag/Einträge ({examples}) und wurde nicht von Pachul angelegt.\n\nWenn du fortfährst, wird er zum Backup-Ordner dieses Profils: Dateien dort, die im Original nicht vorhanden sind, werden gelöscht, geänderte Dateien überschrieben.',
+        'Le dossier {dest} contient déjà {n} élément(s) ({examples}) et n’a pas été créé par Pachul.\n\nSi vous continuez, il devient le dossier de sauvegarde de ce profil : les fichiers absents de l’original y sont supprimés et les fichiers modifiés écrasés.',
+        'La cartella {dest} contiene già {n} elemento/i ({examples}) e non è stata creata da Pachul.\n\nSe continui, diventa la cartella di backup di questo profilo: i file che non esistono nell’originale vengono eliminati e quelli modificati sovrascritti.'),
+    'The folder {dest} already contains {n} item(s) ({examples}) and was not created by Pachul.\n\nIf you continue, the new backup is added there as a dated subfolder. Existing files in the folder are not changed.': (
+        'Der Ordner {dest} enthält bereits {n} Eintrag/Einträge ({examples}) und wurde nicht von Pachul angelegt.\n\nWenn du fortfährst, wird das neue Backup dort als datierter Unterordner hinzugefügt. Vorhandene Dateien im Ordner bleiben unverändert.',
+        'Le dossier {dest} contient déjà {n} élément(s) ({examples}) et n’a pas été créé par Pachul.\n\nSi vous continuez, la nouvelle sauvegarde y est ajoutée dans un sous-dossier daté. Les fichiers existants ne sont pas modifiés.',
+        'La cartella {dest} contiene già {n} elemento/i ({examples}) e non è stata creata da Pachul.\n\nSe continui, il nuovo backup viene aggiunto come sottocartella con data. I file esistenti non vengono modificati.'),
+    'The folder {path} was not created by Pachul. It is taken over as the backup folder of this profile.': (
+        'Der Ordner {path} wurde nicht von Pachul angelegt. Er wird als Backup-Ordner dieses Profils übernommen.',
+        'Le dossier {path} n’a pas été créé par Pachul. Il est repris comme dossier de sauvegarde de ce profil.',
+        'La cartella {path} non è stata creata da Pachul. Viene adottata come cartella di backup di questo profilo.'),
+    'To use this folder anyway, start the backup from the Pachul window and confirm, or add --adopt to the command.': (
+        'Um diesen Ordner trotzdem zu verwenden, starte das Backup im Pachul-Fenster und bestätige die Rückfrage, oder füge --adopt zum Befehl hinzu.',
+        'Pour utiliser quand même ce dossier, lancez la sauvegarde depuis la fenêtre Pachul et confirmez, ou ajoutez --adopt à la commande.',
+        'Per usare comunque questa cartella, avvia il backup dalla finestra di Pachul e conferma, oppure aggiungi --adopt al comando.'),
+    'Back up folders to another drive with versions, and restore them': (
+        'Ordner mit mehreren Versionen auf ein anderes Laufwerk sichern und wiederherstellen',
+        'Sauvegarder des dossiers sur un autre disque avec plusieurs versions et les restaurer',
+        'Salva cartelle su un’altra unità con più versioni e ripristinale'),
+}
+
+for _key, (_de, _fr, _it) in _BACKUP_STRINGS.items():
+    STRINGS_DE.setdefault(_key, _de)
+    STRINGS_FR.setdefault(_key, _fr)
+    STRINGS_IT.setdefault(_key, _it)
+
+
 _TABLES = {
     "de": STRINGS_DE,
     "fr": STRINGS_FR,
