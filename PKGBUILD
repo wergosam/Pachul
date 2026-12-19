@@ -4,7 +4,7 @@
 # URL: https://github.com/wergosam/Pachul
 
 pkgname=pachul
-pkgver=2.4.0
+pkgver=2.4.1
 pkgrel=1
 pkgdesc="A modern, graphical Pacman/AUR front end for Arch Linux built with GTK4 and libadwaita"
 arch=('any')
@@ -34,21 +34,19 @@ source=(
     "$pkgname-$pkgver.tar.gz::https://github.com/wergosam/Pachul/archive/refs/tags/v$pkgver.tar.gz"
     "io.github.wergosam.pachul.desktop"
     "io.github.wergosam.pachul-tray.desktop"
-    "pachuli.py"
 )
 sha256sums=('SKIP'
             '355adac78b4a3e16647e50ef819858b36de0831c47d6f874e4a08a7f1bb83da2'
-            'd314b53774132b2f9cbe2f5ad410831e326854970e4505d7b7b8e22f6b74d1b5'
-            'SKIP')
-# pachuli.py is a local file, not fetched via URL — it must sit next to this
-# PKGBUILD in the AUR git repo (same as the two .desktop files above).
-# Checksum intentionally SKIP: unlike the tarball above (a remote download,
-# where the checksum guards against tampering/corruption in transit),
-# pachuli.py is maintained directly in this same git repo, so SKIP avoids
-# having to recompute and update a checksum by hand on every change.
+            'd314b53774132b2f9cbe2f5ad410831e326854970e4505d7b7b8e22f6b74d1b5')
+# The two .desktop files are local files: they must sit next to this PKGBUILD
+# in the AUR git repo.
+#
+# pachuli.py is NOT listed here as a separate source — it ships inside the
+# GitHub source tarball above (top-level file in the repo), so it is covered
+# by the tarball's checksum and package() installs it from there.
 #
 # uninstall.sh and the Polkit policy file (io.github.wergosam.pachul.policy)
-# are NOT listed here as separate sources either — both already ship inside
+# are not listed here as separate sources either — both already ship inside
 # the GitHub source tarball above (top-level files in the repo), so they
 # land in "$srcdir"/*/ automatically once the tarball is extracted.
 # package() below picks them up from there.
@@ -110,7 +108,7 @@ EOF
     # wird von Pachul bevorzugt vor yay/paru genutzt, falls vorhanden. Landet
     # hier direkt neben dem pachul-Launcher in /usr/bin, ist also ohne
     # weiteres Zutun sofort im PATH.
-    install -Dm755 "$srcdir/pachuli.py" "$pkgdir/usr/bin/pachuli"
+    install -Dm755 pachuli.py "$pkgdir/usr/bin/pachuli"
 
     # Uninstaller für eine ältere install.sh-Installation (siehe README,
     # Abschnitt "failed to commit transaction (conflicting files)"). Kommt
