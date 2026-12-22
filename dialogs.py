@@ -51,6 +51,7 @@ from backend import (run_command, get_orphans, get_system_info,
                      aur_helper_install_cmd, pachuli_installed, local_pachuli_path,
                      get_pachuli_install_cmd, pachuli_update_available,
                      local_pachuli_version, installed_pachuli_version)
+from dropdown import DropdownWindow
 from i18n import tr, get_language, set_language
 from icons import themed_image, themed_paintable
 
@@ -166,6 +167,12 @@ def _toolbar_with_header():
     bar = Adw.HeaderBar()
     bar.set_show_end_title_buttons(False)
     return view, bar
+
+
+def show_x_button(bar):
+    """Einheitlich nur das × rechts in der Titelleiste (statt „Schliessen“)."""
+    bar.set_decoration_layout(":close")
+    bar.set_show_end_title_buttons(True)
 
 
 def _scroll_page(content):
@@ -468,11 +475,8 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
         title_box.append(part)
     hdr.set_title_widget(title_box)
 
-    close_btn = _btn(tr("Close"), "suggested-action")
-    close_btn.set_sensitive(False)
-    hdr.pack_end(close_btn)
-
     cancel_btn = _btn(tr("Cancel"), "destructive-action", "flat")
+    cancel_btn.set_tooltip_text(tr("Stop the running command"))
     hdr.pack_start(cancel_btn)
     tv.add_top_bar(hdr)
 
@@ -585,6 +589,7 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     input_box.append(pw_entry)
 
     send_btn = Gtk.Button(label=tr("Send"))
+    send_btn.set_tooltip_text(tr("Send the password to the running command"))
     send_btn.add_css_class("suggested-action")
     input_box.append(send_btn)
 
@@ -597,8 +602,8 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     # own close controls (taskbar "×", Alt+F4, etc.) closing it while a
     # command is still running — that would kill pacman/apt/dnf mid-
     # transaction without the clean SIGTERM the Cancel button sends.
-    # Our own Close button already stays disabled until the command
-    # finishes; this just closes the same gap for WM-level close requests.
+    # The × only appears once the command has finished; this closes the
+    # same gap for WM-level close requests (e.g. Alt+F4).
     def _on_close_request(*_):
         if _running[0]:
             cancel_btn.grab_focus()
@@ -866,11 +871,6 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
     for emitter, signal_name in ((pw_entry, "activate"), (send_btn, "clicked")):
         emitter.connect(signal_name, send_input)
 
-    def close_window(*_):
-        close_btn.grab_focus()
-        dialog.close()
-    close_btn.connect("clicked", close_window)
-
     def do_cancel(*_):
         child = _proc[0]
         if child is not None:
@@ -890,9 +890,8 @@ def run_terminal_dialog(parent, cmd, title, on_success=None, on_done_extra=None,
         _running[0] = False
         progress_box.set_visible(False)
         spinner.stop()
-        close_btn.set_sensitive(True)
+        show_x_button(hdr)
         cancel_btn.set_visible(False)
-        close_btn.grab_focus()
         overall_progress_bar.set_visible(False)
         # fwupdmgr's own exit-code convention (documented in its man page):
         # 0 = did something successfully, 1 = genuine failure, 2 = ran fine
@@ -1138,6 +1137,7 @@ def show_sync_db_dialog(parent, on_confirm):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -1156,6 +1156,7 @@ def show_sync_db_dialog(parent, on_confirm):
     outer.append(info_group)
 
     sync_btn = Gtk.Button(label=tr("Sync Databases"))
+    sync_btn.set_tooltip_text(tr("Download the latest package lists from the repositories"))
     sync_btn.add_css_class("suggested-action")
     sync_btn.set_halign(Gtk.Align.CENTER)
 
@@ -1260,10 +1261,9 @@ def show_repo_manager(parent, run_terminal_fn):
     # desktop's native Polkit dialog rather than anything typed into the
     # log-style terminal panel.
     save_btn = _btn(tr("Save"), "suggested-action")
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    for header_btn in (save_btn, close_btn):
-        hdr.pack_end(header_btn)
+    save_btn.set_tooltip_text(tr("Save the changes to the configuration file"))
+    show_x_button(hdr)
+    hdr.pack_end(save_btn)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(12), start=16, end=16, top=12, bottom=16)
@@ -1368,9 +1368,7 @@ def show_repo_manager_native(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -1422,6 +1420,7 @@ def show_repo_manager_native(parent, run_terminal_fn):
         install_row = Adw.ActionRow()
         install_row.set_title(tr("Required tool isn't installed yet"))
         install_btn = Gtk.Button(label=tr("Install"))
+        install_btn.set_tooltip_text(tr("Install the tool needed for these sources"))
         install_btn.add_css_class("suggested-action")
         install_btn.set_valign(Gtk.Align.CENTER)
 
@@ -1450,8 +1449,10 @@ def show_repo_manager_native(parent, run_terminal_fn):
         btn_row.set_halign(Gtk.Align.END)
         btn_row.set_margin_top(8)
         remove_btn = Gtk.Button(label=tr("Remove"))
+        remove_btn.set_tooltip_text(tr("Remove the source entered above"))
         remove_btn.add_css_class("destructive-action")
         add_btn = Gtk.Button(label=tr("Add"))
+        add_btn.set_tooltip_text(tr("Add the source entered above"))
         add_btn.add_css_class("suggested-action")
 
         def _do_add(*_):
@@ -1509,10 +1510,7 @@ def show_apt_repair_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -1533,6 +1531,7 @@ def show_apt_repair_dialog(parent, run_terminal_fn):
         row.set_subtitle(GLib.markup_escape_text(subtitle))
         row.set_subtitle_lines(0)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -1614,6 +1613,7 @@ def show_apt_repair_dialog(parent, run_terminal_fn):
     pkg_entry.set_width_chars(18)
     danger_row.add_suffix(pkg_entry)
     force_btn = Gtk.Button(label=tr("Remove"))
+    force_btn.set_tooltip_text(tr("Removes the named package by force. Use only as a last resort."))
     force_btn.add_css_class("destructive-action")
     force_btn.set_valign(Gtk.Align.CENTER)
     force_btn.set_sensitive(False)
@@ -1660,10 +1660,7 @@ def show_dnf_repair_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -1684,6 +1681,7 @@ def show_dnf_repair_dialog(parent, run_terminal_fn):
         row.set_subtitle(GLib.markup_escape_text(subtitle))
         row.set_subtitle_lines(0)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -1756,6 +1754,7 @@ def show_dnf_repair_dialog(parent, run_terminal_fn):
     pkg_entry.set_width_chars(18)
     danger_row.add_suffix(pkg_entry)
     force_btn = Gtk.Button(label=tr("Remove"))
+    force_btn.set_tooltip_text(tr("Removes the named package by force. Use only as a last resort."))
     force_btn.add_css_class("destructive-action")
     force_btn.set_valign(Gtk.Align.CENTER)
     force_btn.set_sensitive(False)
@@ -1802,10 +1801,7 @@ def show_zypper_repair_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -1826,6 +1822,7 @@ def show_zypper_repair_dialog(parent, run_terminal_fn):
         row.set_subtitle(GLib.markup_escape_text(subtitle))
         row.set_subtitle_lines(0)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -1898,6 +1895,7 @@ def show_zypper_repair_dialog(parent, run_terminal_fn):
     pkg_entry.set_width_chars(18)
     danger_row.add_suffix(pkg_entry)
     force_btn = Gtk.Button(label=tr("Remove"))
+    force_btn.set_tooltip_text(tr("Removes the named package by force. Use only as a last resort."))
     force_btn.add_css_class("destructive-action")
     force_btn.set_valign(Gtk.Align.CENTER)
     force_btn.set_sensitive(False)
@@ -1945,10 +1943,7 @@ def show_pacman_repair_dialog(parent, run_terminal_fn, aur_helper=None):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -1963,6 +1958,7 @@ def show_pacman_repair_dialog(parent, run_terminal_fn, aur_helper=None):
         row.set_title(GLib.markup_escape_text(title))
         row.set_tooltip_text(subtitle)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -2105,13 +2101,16 @@ def show_pacman_repair_dialog(parent, run_terminal_fn, aur_helper=None):
         chdr = Adw.HeaderBar()
         chdr.set_show_end_title_buttons(False)
         not_now_btn = Gtk.Button(label=tr("Not Now"))
+        not_now_btn.set_tooltip_text(tr("Close without repairing anything"))
         not_now_btn.add_css_class("flat")
         not_now_btn.connect("clicked", lambda *_: confirm.close())
         chdr.pack_start(not_now_btn)
 
         select_all_btn = Gtk.Button(label=tr("Select All"))
+        select_all_btn.set_tooltip_text(tr("Tick all packages in the list"))
         select_all_btn.add_css_class("flat")
         select_none_btn = Gtk.Button(label=tr("Select None"))
+        select_none_btn.set_tooltip_text(tr("Untick all packages"))
         select_none_btn.add_css_class("flat")
         chdr.pack_end(select_none_btn)
         chdr.pack_end(select_all_btn)
@@ -2198,6 +2197,7 @@ def show_pacman_repair_dialog(parent, run_terminal_fn, aur_helper=None):
         select_none_btn.connect("clicked", _select_none)
 
         repair_btn = Gtk.Button()
+        repair_btn.set_tooltip_text(tr("Repair the ticked packages"))
         repair_btn.add_css_class("suggested-action")
         repair_btn.set_halign(Gtk.Align.CENTER)
         _update_repair_btn()
@@ -2313,6 +2313,7 @@ def show_pacman_repair_dialog(parent, run_terminal_fn, aur_helper=None):
     pkg_entry.set_width_chars(18)
     danger_row.add_suffix(pkg_entry)
     force_btn = Gtk.Button(label=tr("Remove"))
+    force_btn.set_tooltip_text(tr("Removes the named package by force. Use only as a last resort."))
     force_btn.add_css_class("destructive-action")
     force_btn.set_valign(Gtk.Align.CENTER)
     force_btn.set_sensitive(False)
@@ -2368,10 +2369,7 @@ def show_cert_checker_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -2394,6 +2392,7 @@ def show_cert_checker_dialog(parent, run_terminal_fn):
         "remove or add any certificate you didn't already have."))
     if ca_cmd:
         ca_btn = Gtk.Button(label=tr("Run"))
+        ca_btn.set_tooltip_text(tr("Reinstall the certificate package and rebuild the trust store"))
         ca_btn.add_css_class("suggested-action")
         ca_btn.set_valign(Gtk.Align.CENTER)
 
@@ -2430,6 +2429,7 @@ def show_cert_checker_dialog(parent, run_terminal_fn):
     domain_entry.set_width_chars(24)
     domain_row.add_suffix(domain_entry)
     domain_btn = Gtk.Button(label=tr("Check"))
+    domain_btn.set_tooltip_text(tr("Check the certificates of the entered domains"))
     domain_btn.add_css_class("suggested-action")
     domain_btn.set_valign(Gtk.Align.CENTER)
     domain_btn.set_sensitive(False)
@@ -2488,6 +2488,7 @@ def show_cert_checker_dialog(parent, run_terminal_fn):
         "cares about a certificate's validity at the moment it's "
         "actually used, but it's worth knowing about and cleaning up."))
     local_btn = Gtk.Button(label=tr("Show"))
+    local_btn.set_tooltip_text(tr("List the certificates in your browser's certificate store"))
     local_btn.set_valign(Gtk.Align.CENTER)
 
     def _do_local_check(*_):
@@ -2541,10 +2542,7 @@ def show_broken_symlinks_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -2609,6 +2607,7 @@ def show_broken_symlinks_dialog(parent, run_terminal_fn):
         "review). Nothing is ever deleted by this button, and since it "
         "only reads the filesystem, no elevated privileges are needed."))
     scan_btn = Gtk.Button(label=tr("Scan"))
+    scan_btn.set_tooltip_text(tr("Search for dangling symbolic links. Nothing is deleted."))
     scan_btn.set_valign(Gtk.Align.CENTER)
 
     def _do_scan(*_):
@@ -2631,6 +2630,7 @@ def show_broken_symlinks_dialog(parent, run_terminal_fn):
         "so the deletion itself requires elevated permissions even "
         "though scanning doesn't."))
     clean_btn2 = Gtk.Button(label=tr("Clean"))
+    clean_btn2.set_tooltip_text(tr("Delete the dangling links that are safe to remove (needs a password)"))
     clean_btn2.add_css_class("suggested-action")
     clean_btn2.set_valign(Gtk.Align.CENTER)
 
@@ -2828,10 +2828,7 @@ def show_services_security_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -2842,6 +2839,7 @@ def show_services_security_dialog(parent, run_terminal_fn):
         row.set_subtitle(GLib.markup_escape_text(subtitle))
         row.set_subtitle_lines(0)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -3046,10 +3044,7 @@ def show_config_backup_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -3094,6 +3089,7 @@ def show_config_backup_dialog(parent, run_terminal_fn):
         outer.append(pkg_note_group)
 
     backup_btn = Gtk.Button(label=tr("Create Backup"))
+    backup_btn.set_tooltip_text(tr("Save your important configuration files as a backup"))
     backup_btn.add_css_class("suggested-action")
     backup_btn.set_halign(Gtk.Align.CENTER)
 
@@ -3205,9 +3201,7 @@ def show_mirror_rater(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     scroll = _scrolled(_NEVER, _AUTO)
@@ -3330,6 +3324,7 @@ def show_mirror_rater(parent, run_terminal_fn):
         outer.append(options_group)
 
         run_btn = Gtk.Button(label=tr("Find Fastest Mirrors"))
+        run_btn.set_tooltip_text(tr("Test the mirrors and rank them by speed"))
         run_btn.add_css_class("suggested-action")
         run_btn.set_halign(Gtk.Align.CENTER)
 
@@ -3403,6 +3398,7 @@ def show_mirror_rater(parent, run_terminal_fn):
                 result_dialog.close()
 
             discard_btn = _btn(tr("Discard"), "flat")
+            discard_btn.set_tooltip_text(tr("Close without saving the new mirrorlist"))
             discard_btn.connect("clicked", _discard)
             rhdr.pack_start(discard_btn)
 
@@ -3431,6 +3427,7 @@ def show_mirror_rater(parent, run_terminal_fn):
                                 on_success=lambda: _unlink_quietly(tmp_path))
 
             save_btn = _btn(tr("Save as New Mirrorlist"), "suggested-action")
+            save_btn.set_tooltip_text(tr("Replace your mirrorlist with the new one (needs a password)"))
             save_btn.connect("clicked", _save)
             rhdr.pack_end(save_btn)
             rtv.add_top_bar(rhdr)
@@ -3489,6 +3486,7 @@ def show_mirror_rater(parent, run_terminal_fn):
             tr("rate-mirrors not installed"),
             tr("rate-mirrors measures how fast mirrors respond from your location and sorts your mirrorlist accordingly. Testing needs no administrator rights."))
         install_btn = _btn(tr("Install rate-mirrors"), "suggested-action")
+        install_btn.set_tooltip_text(tr("Install the rate-mirrors tool"))
         install_btn.set_halign(Gtk.Align.CENTER)
 
         def _install_rate_mirrors(*_):
@@ -3511,9 +3509,7 @@ def show_orphan_finder(parent, run_terminal_fn):
     dialog = _modal_window(parent, tr("Orphaned Packages"), 560, 460)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _vbox(0)
@@ -3546,6 +3542,7 @@ def show_orphan_finder(parent, run_terminal_fn):
             pkg_icon.add_css_class("dim-label")
             row.add_prefix(pkg_icon)
             rm_btn = _centered(_btn(tr("Remove"), "destructive-action", "flat"))
+            rm_btn.set_tooltip_text(tr("Remove this orphaned package"))
             name = o["name"]
 
             def _do_remove_one(*_, n=name, r=row):
@@ -3575,6 +3572,7 @@ def show_orphan_finder(parent, run_terminal_fn):
         remove_all_btn = _btn(
             tr("Remove All {n} Orphans").format(n=len(orphans)),
             "destructive-action")
+        remove_all_btn.set_tooltip_text(tr("Remove all listed orphaned packages"))
 
         def _remove_everything(*_):
             dialog.close()
@@ -3606,10 +3604,7 @@ def show_clean_cache_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Cancel"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     scroll = _scrolled(_NEVER, _AUTO)
@@ -3672,6 +3667,7 @@ def show_clean_cache_dialog(parent, run_terminal_fn):
     outer.append(size_group)
 
     clean_btn = Gtk.Button(label=tr("Clean Cache"))
+    clean_btn.set_tooltip_text(tr("Delete old package files from the cache"))
     clean_btn.add_css_class("suggested-action")
     clean_btn.set_halign(Gtk.Align.CENTER)
 
@@ -3706,6 +3702,7 @@ def show_clean_cache_dialog(parent, run_terminal_fn):
         row.set_title(GLib.markup_escape_text(title))
         row.set_tooltip_text(subtitle)
         btn = Gtk.Button(label=button_label)
+        btn.set_tooltip_text(subtitle)
         if suggested:
             btn.add_css_class("suggested-action")
         btn.set_valign(Gtk.Align.CENTER)
@@ -3792,6 +3789,7 @@ def show_import_pkgs_intro(parent, helper, on_choose_file):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = _btn(tr("Cancel"), "flat")
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
     tv.add_top_bar(hdr)
@@ -3819,6 +3817,7 @@ def show_import_pkgs_intro(parent, helper, on_choose_file):
     outer.append(info_group)
 
     choose_btn = Gtk.Button(label=tr("Choose File…"))
+    choose_btn.set_tooltip_text(tr("Pick the saved package list file"))
     choose_btn.add_css_class("suggested-action")
     choose_btn.set_halign(Gtk.Align.CENTER)
 
@@ -3851,6 +3850,7 @@ def show_import_pkgs_dialog(parent, names, helper, run_terminal_fn):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -3881,6 +3881,7 @@ def show_import_pkgs_dialog(parent, names, helper, run_terminal_fn):
     outer.append(list_group)
 
     install_btn = Gtk.Button(label=tr("Install {n} packages").format(n=len(names)))
+    install_btn.set_tooltip_text(tr("Install all listed packages"))
     install_btn.add_css_class("suggested-action")
     install_btn.set_halign(Gtk.Align.CENTER)
 
@@ -3924,6 +3925,7 @@ def show_install_local_dialog(parent, info, run_terminal_fn):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -4032,6 +4034,7 @@ def show_install_local_dialog(parent, info, run_terminal_fn):
         label = (tr("Build and Install") if kind == localpkg.KIND_PKGBUILD
                  else tr("Install"))
         btn = Gtk.Button(label=label)
+        btn.set_tooltip_text(tr("Install this package file on your system"))
         btn.add_css_class("suggested-action")
         btn.set_halign(Gtk.Align.CENTER)
 
@@ -4065,6 +4068,7 @@ def show_export_pkgs_intro(parent, on_choose_location):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -4084,6 +4088,7 @@ def show_export_pkgs_intro(parent, on_choose_location):
     outer.append(info_group)
 
     choose_btn = Gtk.Button(label=tr("Choose Location…"))
+    choose_btn.set_tooltip_text(tr("Choose where to save the package list"))
     choose_btn.add_css_class("suggested-action")
     choose_btn.set_halign(Gtk.Align.CENTER)
 
@@ -4113,10 +4118,7 @@ def show_file_search_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -4135,6 +4137,7 @@ def show_file_search_dialog(parent, run_terminal_fn):
     entry.set_hexpand(True)
     search_box.append(entry)
     search_btn = Gtk.Button(label=tr("Search"))
+    search_btn.set_tooltip_text(tr("Search for packages that contain this file"))
     search_btn.add_css_class("suggested-action")
     search_box.append(search_btn)
     outer.append(search_box)
@@ -4192,6 +4195,7 @@ def show_file_search_dialog(parent, run_terminal_fn):
                 row.add_suffix(badge)
             else:
                 inst_btn = Gtk.Button(label=tr("Install"))
+                inst_btn.set_tooltip_text(tr("Install this package"))
                 inst_btn.add_css_class("suggested-action"); inst_btn.add_css_class("flat")
                 inst_btn.set_valign(Gtk.Align.CENTER)
                 name = pkg_name
@@ -4250,9 +4254,7 @@ def show_sysinfo_dialog(parent):
     dialog = _modal_window(parent, tr("System Information"), 560, 680)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     scroll = _scrolled(_NEVER, _AUTO)
@@ -4374,11 +4376,7 @@ def show_about_dialog(parent, app_icon_name="io.github.wergosam.pachul"):
 
     tv = Adw.ToolbarView()
     hdr = Adw.HeaderBar()
-    hdr.set_show_end_title_buttons(False)
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     # Everything below lives in a ScrolledWindow. Adw.Dialog is capped to
@@ -4461,10 +4459,12 @@ def show_about_dialog(parent, app_icon_name="io.github.wergosam.pachul"):
         Gtk.UriLauncher.new(uri).launch(parent, None, None)
 
     website_btn = Gtk.Button(label=tr("Website"))
+    website_btn.set_tooltip_text(tr("Open the Pachul website in your browser"))
     website_btn.connect("clicked", lambda *_: open_uri("https://github.com/wergosam/Pachul"))
     links_box.append(website_btn)
 
     issue_btn = Gtk.Button(label=tr("Report an Issue"))
+    issue_btn.set_tooltip_text(tr("Report a problem on the project page"))
     issue_btn.connect("clicked", lambda *_: open_uri("https://github.com/wergosam/Pachul/issues"))
     links_box.append(issue_btn)
 
@@ -4480,6 +4480,7 @@ def show_about_dialog(parent, app_icon_name="io.github.wergosam.pachul"):
         GLib.timeout_add(1500, lambda: copy_btn.set_label(tr("Copy Debug Info")) or False)
 
     copy_btn = Gtk.Button(label=tr("Copy Debug Info"))
+    copy_btn.set_tooltip_text(tr("Copy version and system details for a bug report"))
     copy_btn.connect("clicked", copy_debug_info)
     links_box.append(copy_btn)
     left_col.append(links_box)
@@ -4515,10 +4516,7 @@ def show_history_dialog(parent):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -4605,10 +4603,7 @@ def show_downgrade_dialog(parent, pkg_name, run_terminal_fn, limit=None, title=N
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -4712,6 +4707,7 @@ def show_downgrade_dialog(parent, pkg_name, run_terminal_fn, limit=None, title=N
                     label=tr("INSTALLED"), valign=Gtk.Align.CENTER,
                     css_classes=["row-status-pill", "status-installed"]))
             pick_btn = _centered(_btn(tr("Install"), "suggested-action", "flat"))
+            pick_btn.set_tooltip_text(tr("Install this version"))
             pick_btn.set_sensitive(not cand.get("installed"))
 
             def _downgrade_to(*_, c=cand):
@@ -4755,6 +4751,7 @@ def show_hold_dialog(parent, pkg_name, currently_held, on_confirm, on_show_ignor
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -4786,6 +4783,7 @@ def show_hold_dialog(parent, pkg_name, currently_held, on_confirm, on_show_ignor
     outer.append(info_group)
 
     action_btn = Gtk.Button(label=action_label)
+    action_btn.set_tooltip_text(tr("Apply the change named on this button"))
     action_btn.add_css_class("suggested-action")
     action_btn.set_halign(Gtk.Align.CENTER)
 
@@ -4804,6 +4802,7 @@ def show_hold_dialog(parent, pkg_name, currently_held, on_confirm, on_show_ignor
         if n_ignored:
             link_btn = Gtk.Button(
                 label=tr("Show Ignored Packages ({n})…").format(n=n_ignored))
+            link_btn.set_tooltip_text(tr("Open the list of ignored packages"))
             link_btn.add_css_class("flat")
             link_btn.set_halign(Gtk.Align.CENTER)
 
@@ -4832,6 +4831,7 @@ def show_mark_asdeps_dialog(parent, pkg_name, on_confirm):
 
     tv, hdr = _toolbar_with_header()
     cancel_btn = Gtk.Button(label=tr("Cancel"))
+    cancel_btn.set_tooltip_text(tr("Close without making changes"))
     cancel_btn.add_css_class("flat")
     cancel_btn.connect("clicked", lambda *_: dialog.close())
     hdr.pack_start(cancel_btn)
@@ -4851,6 +4851,7 @@ def show_mark_asdeps_dialog(parent, pkg_name, on_confirm):
     outer.append(info_group)
 
     mark_btn = Gtk.Button(label=tr("Mark as Dependency"))
+    mark_btn.set_tooltip_text(tr("Mark this package as installed only as a dependency"))
     mark_btn.add_css_class("suggested-action")
     mark_btn.set_halign(Gtk.Align.CENTER)
 
@@ -4882,10 +4883,7 @@ def show_pkgbuild_dialog(parent, pkg_name, on_install):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
 
     aur_url = f"https://aur.archlinux.org/packages/{urllib.parse.quote(pkg_name, safe='')}"
     link_btn = Gtk.LinkButton(uri=aur_url)
@@ -4895,6 +4893,7 @@ def show_pkgbuild_dialog(parent, pkg_name, on_install):
     hdr.pack_start(link_btn)
 
     install_btn = Gtk.Button(label=tr("Install"))
+    install_btn.set_tooltip_text(tr("Install this package after reviewing its PKGBUILD"))
     install_btn.add_css_class("suggested-action")
     install_btn.connect("clicked", lambda *_: (dialog.close(), on_install()))
     hdr.pack_end(install_btn)
@@ -4996,10 +4995,7 @@ def show_pacdiff_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -5075,6 +5071,7 @@ def show_pacdiff_dialog(parent, run_terminal_fn):
             btn_row.set_margin_start(12); btn_row.set_margin_end(12)
             btn_row.set_margin_top(6);    btn_row.set_margin_bottom(8)
             apply_btn = Gtk.Button(label=tr("Use New (overwrite)"))
+            apply_btn.set_tooltip_text(tr("Replace your current file with the new version"))
             apply_btn.add_css_class("suggested-action")
 
             def _do_apply(*_, n=new, o=orig, e=exp):
@@ -5088,6 +5085,7 @@ def show_pacdiff_dialog(parent, run_terminal_fn):
             apply_btn.connect("clicked", _do_apply)
 
             discard_btn = Gtk.Button(label=tr("Discard"))
+            discard_btn.set_tooltip_text(tr("Throw away the new version and keep your current file"))
             discard_btn.add_css_class("destructive-action"); discard_btn.add_css_class("flat")
 
             def _do_discard(*_, n=new, e=exp):
@@ -5187,12 +5185,10 @@ def show_ignored_packages_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
 
     unignore_all_btn = Gtk.Button(label=tr("Unignore All"))
+    unignore_all_btn.set_tooltip_text(tr("Stop ignoring all listed packages"))
     unignore_all_btn.add_css_class("destructive-action")
     hdr.pack_end(unignore_all_btn)
     tv.add_top_bar(hdr)
@@ -5252,6 +5248,7 @@ def show_ignored_packages_dialog(parent, run_terminal_fn):
                     title=tr("Choose Version of {pkg}").format(pkg=n)))
             row.add_suffix(ver_btn)
             btn = Gtk.Button(label=tr("Unignore"))
+            btn.set_tooltip_text(tr("Stop ignoring this package so it is upgraded again"))
             btn.set_valign(Gtk.Align.CENTER)
             btn.connect("clicked", lambda *_, n=name: run_unignore([n]))
             row.add_suffix(btn)
@@ -5280,12 +5277,10 @@ def show_tool_updates_dialog(parent, run_terminal_fn):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
 
     update_btn = Gtk.Button(label=tr("Update Selected"))
+    update_btn.set_tooltip_text(tr("Update the ticked tools"))
     update_btn.add_css_class("suggested-action")
     update_btn.set_sensitive(False)
     hdr.pack_end(update_btn)
@@ -5369,6 +5364,7 @@ def show_tool_updates_dialog(parent, run_terminal_fn):
                            else tr("Config File Conflicts"))
         cfg_row.set_subtitle(tr("Review and merge configuration files left behind by package updates."))
         cfg_btn = Gtk.Button(label=tr("Review…"))
+        cfg_btn.set_tooltip_text(tr("Open the review of leftover configuration files"))
         cfg_btn.set_valign(Gtk.Align.CENTER)
         cfg_btn.connect("clicked", lambda *_: (dialog.close(), show_pacdiff_dialog(parent, run_terminal_fn)))
         cfg_row.add_suffix(cfg_btn)
@@ -5441,6 +5437,7 @@ def show_tool_updates_dialog(parent, run_terminal_fn):
                         row.set_subtitle(" \u2014 ".join(subtitle_parts))
                     row.add_suffix(_installed_badge())
                     open_btn = Gtk.Button(label=tr("Open"))
+                    open_btn.set_tooltip_text(tr("Start this tool"))
                     open_btn.set_valign(Gtk.Align.CENTER)
                     open_btn.connect("clicked", lambda *_, c=t["launch_cmd"]: _launch_and_close(c))
                     row.add_suffix(open_btn)
@@ -5503,21 +5500,24 @@ def show_snapshot_settings(parent, values, run_terminal_fn):
     page = Adw.PreferencesPage()
     readers = []
 
-    def _combo(group, title, choices, labels, current):
+    def _combo(group, title, choices, labels, current, tip):
         row = Adw.ComboRow(title=title, model=Gtk.StringList.new(labels))
+        row.set_tooltip_text(tip)
         row.set_selected(choices.index(current) if current in choices else 0)
         group.add(row)
         return lambda: choices[row.get_selected()]
 
-    def _spin(group, title, value, upper):
+    def _spin(group, title, value, upper, tip):
         row = Adw.SpinRow.new_with_range(0, upper, 1)
+        row.set_tooltip_text(tip)
         row.set_title(title)
         row.set_value(value)
         group.add(row)
         return lambda: int(row.get_value())
 
-    def _switch(group, title, value):
+    def _switch(group, title, value, tip):
         row = Adw.SwitchRow(title=title, active=value)
+        row.set_tooltip_text(tip)
         group.add(row)
         return row.get_active
 
@@ -5525,12 +5525,17 @@ def show_snapshot_settings(parent, values, run_terminal_fn):
     group = Adw.PreferencesGroup(title=tr("Before upgrades"))
     getters = {
         "mode": _combo(group, tr("Create a restore point"), ["critical", "always", "never"],
-                       [tr("For critical upgrades"), tr("Always"), tr("Never")], rules["mode"]),
+                       [tr("For critical upgrades"), tr("Always"), tr("Never")], rules["mode"],
+                       tr('When a restore point is created before an upgrade: only for critical upgrades, always or never.')),
         "on_error": _combo(group, tr("If it fails"), ["abort", "continue"],
-                           [tr("Stop the upgrade"), tr("Upgrade anyway")], rules["on_error"]),
-        "threshold": _spin(group, tr("Critical from this many packages"), rules["threshold"], 1000),
-        "keep": _spin(group, tr("Own restore points to keep"), rules["keep"], 100),
-        "min_free_gb": _spin(group, tr("Minimum free space (GB)"), rules["min_free_gb"], 1000),
+                           [tr("Stop the upgrade"), tr("Upgrade anyway")], rules["on_error"],
+                           tr('What happens if the restore point cannot be created: stop the upgrade or continue without it.')),
+        "threshold": _spin(group, tr("Critical from this many packages"), rules["threshold"], 1000,
+                           tr('An upgrade with at least this many packages counts as critical.')),
+        "keep": _spin(group, tr("Own restore points to keep"), rules["keep"], 100,
+                           tr('How many restore points created by pachul-snap are kept.')),
+        "min_free_gb": _spin(group, tr("Minimum free space (GB)"), rules["min_free_gb"], 1000,
+                           tr('Free disk space in GB that should be available before a restore point is created.')),
     }
     page.add(group)
     readers.append(("rules", lambda: {k: get() for k, get in getters.items()}))
@@ -5543,11 +5548,14 @@ def show_snapshot_settings(parent, values, run_terminal_fn):
         group = Adw.PreferencesGroup(title="Timeshift")
         ids = [""] + [d["uuid"] for d in ts["devices"]]
         labels = [tr("Keep unchanged")] + [d["name"] for d in ts["devices"]]
-        device = _combo(group, tr("Target drive"), ids, labels, ts["device"])
+        device = _combo(group, tr("Target drive"), ids, labels, ts["device"],
+                        tr('Drive on which Timeshift stores its snapshots.'))
         schedule, count = {}, {}
         for period, on in ts["schedule"].items():
-            schedule[period] = _switch(group, names[period], on)
-            count[period] = _spin(group, f'{names[period]}: {tr("keep")}', ts["count"][period], 999)
+            schedule[period] = _switch(group, names[period], on,
+                                       tr('Turns automatic snapshots at this interval on or off.'))
+            count[period] = _spin(group, f'{names[period]}: {tr("keep")}', ts["count"][period], 999,
+                                   tr('How many snapshots of this interval are kept. Older ones are removed automatically.'))
         page.add(group)
         readers.append(("timeshift", lambda: {
             "device": device(),
@@ -5557,8 +5565,10 @@ def show_snapshot_settings(parent, values, run_terminal_fn):
     snap = values.get("snapper")
     if snap:
         group = Adw.PreferencesGroup(title="Snapper")
-        timeline = _switch(group, tr("Automatic timeline snapshots"), snap["timeline"])
-        limits = {k: _spin(group, f'{names[k.lower()]}: {tr("keep")}', v, 999)
+        timeline = _switch(group, tr("Automatic timeline snapshots"), snap["timeline"],
+                           tr('Lets Snapper create snapshots regularly on its own.'))
+        limits = {k: _spin(group, f'{names[k.lower()]}: {tr("keep")}', v, 999,
+                                    tr('How many snapshots of this interval are kept. Older ones are removed automatically.'))
                   for k, v in snap["limit"].items()}
         page.add(group)
         readers.append(("snapper", lambda: {
@@ -5575,6 +5585,7 @@ def show_snapshot_settings(parent, values, run_terminal_fn):
 
     group = Adw.PreferencesGroup()
     save = Gtk.Button(label=tr("Save"), halign=Gtk.Align.END)
+    save.set_tooltip_text(tr("Save the restore point settings"))
     save.add_css_class("suggested-action")
     save.connect("clicked", _save)
     group.add(save)
@@ -5607,6 +5618,7 @@ def show_snapshot_setup(parent, run_terminal_fn):
             snapbridge.configure_timeshift_cmd("BTRFS" if plan_fs["value"] == "btrfs" else "RSYNC"),
             tr("Set up Timeshift"))))
         open_btn = Gtk.Button(label=tr("Open Timeshift"), halign=Gtk.Align.START)
+        open_btn.set_tooltip_text(tr("Open the Timeshift program"))
 
         def _open(_b):
             cmd = snapbridge.timeshift_open_cmd()
@@ -5653,9 +5665,8 @@ def show_snapshot_setup(parent, run_terminal_fn):
 
 def show_restore_points(parent, run_terminal_fn):
     """Die von pachul-snap angelegten Wiederherstellungspunkte."""
-    dlg = Adw.PreferencesDialog()
+    dlg = DropdownWindow(parent, "restore")
     dlg.set_title(tr("System restore"))
-    _match_main_window_height(dlg, parent)
     page = Adw.PreferencesPage()
 
     system = Adw.PreferencesGroup(title=tr("System"))
@@ -5689,12 +5700,14 @@ def show_restore_points(parent, run_terminal_fn):
     system.set_header_suffix(info_btn)
     status_row = Adw.ActionRow(title=tr("Loading…"))
     status_row.set_use_markup(False)
+    status_row.set_tooltip_text(tr('Shows which program creates the restore points, the file system of /, its subvolume and whether restore points can be chosen in the boot menu (grub-btrfs).'))
     system.add(status_row)
     check_row = Adw.ActionRow(title=tr("System check and setup"))
     check_row.set_subtitle(tr("Shows what is missing and sets up Timeshift"))
     check_row.set_activatable(True)
     check_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
     check_row.connect("activated", lambda _r: show_snapshot_setup(dlg, run_terminal_fn))
+    check_row.set_tooltip_text(tr('Checks whether everything needed for restore points is present and lists the recommended steps. Nothing is changed until you choose an action.'))
     system.add(check_row)
     clean_row = Adw.ActionRow(title=tr("Remove old restore points"))
     clean_row.set_subtitle(tr("Keeps the 5 newest of pachul-snap's own; scheduled Timeshift ones stay"))
@@ -5704,6 +5717,7 @@ def show_restore_points(parent, run_terminal_fn):
         "", tr("Remove old restore points?"),
         tr("Only restore points created by pachul-snap are removed; the 5 newest stay."),
         tr("Remove"), snapbridge.prune_cmd(5)))
+    clean_row.set_tooltip_text(tr('Frees disk space by deleting older restore points of pachul-snap. You are asked to confirm first.'))
     system.add(clean_row)
     page.add(system)
 
@@ -5777,6 +5791,7 @@ def show_restore_points(parent, run_terminal_fn):
             row.set_use_markup(False)
             row.set_title(f'{point.get("date") or point.get("created_at", "")[:19]}  ({name})')
             row.set_subtitle(point.get("reason", ""))
+            row.set_tooltip_text(tr('Click to see which packages were changed, and to delete or restore this point.'))
             for pkg in point.get("packages", []):
                 child = Adw.ActionRow()
                 child.set_use_markup(False)
@@ -5833,7 +5848,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
                          is_autostart_enabled, set_autostart_enabled, start_tray, stop_tray)
     s = load_settings()
 
-    dlg = Adw.PreferencesWindow()
+    dlg = DropdownWindow(parent, "preferences")
     dlg.set_title(tr("Preferences "))
     # Adw.PreferencesWindow (unlike Adw.PreferencesDialog) is a real,
     # freely resizable/movable top-level window — same reasoning as
@@ -5853,6 +5868,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
 
     helper_opts = ["auto", "pachuli", "yay", "paru", "pikaur", "none"]
     helper_row = Adw.ComboRow()
+    helper_row.set_tooltip_text(tr("Program that installs and builds AUR packages"))
     helper_row.set_title(tr("AUR Helper"))
     helper_row.set_subtitle(tr("Used for AUR installs, searches and PKGBUILDs — AUR updates always run through pachuli (one authentication per run)"))
     helper_row.set_model(Gtk.StringList.new(
@@ -5865,6 +5881,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
 
     if not paru_installed():
         paru_row = Adw.ActionRow()
+        paru_row.set_tooltip_text(tr("Optional additional AUR helper"))
         paru_row.set_title(tr("paru not installed"))
         paru_row.set_subtitle(tr(
             "paru handles some AUR-vs-repo ambiguities (e.g. a package that "
@@ -5872,6 +5889,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
             "other helpers. Builds it from the AUR the same way any AUR "
             "package is built (needs base-devel and git)."))
         paru_btn = Gtk.Button(label=tr("Install paru"))
+        paru_btn.set_tooltip_text(tr("Build and install paru from the AUR"))
         paru_btn.add_css_class("suggested-action")
         paru_btn.set_valign(Gtk.Align.CENTER)
 
@@ -5891,6 +5909,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     if local_pachuli and pachuli_update_available(local_pachuli):
         pachuli_missing = not pachuli_installed()
         pachuli_row = Adw.ActionRow()
+        pachuli_row.set_tooltip_text(tr("Install or update the bundled AUR helper pachuli"))
         if pachuli_missing:
             pachuli_row.set_title(tr("pachuli found but not installed"))
             pachuli_row.set_subtitle(tr(
@@ -5900,6 +5919,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
                 "pachul launcher itself — no build step, just the one-time "
                 "authentication any system-wide install needs."))
             pachuli_btn = Gtk.Button(label=tr("Install pachuli"))
+            pachuli_btn.set_tooltip_text(tr("Install pachuli to /usr/local/bin"))
         else:
             pachuli_row.set_title(tr("Newer pachuli available"))
             pachuli_row.set_subtitle(tr(
@@ -5911,6 +5931,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
             ).format(new=local_pachuli_version(local_pachuli),
                      old=installed_pachuli_version()))
             pachuli_btn = Gtk.Button(label=tr("Update pachuli"))
+            pachuli_btn.set_tooltip_text(tr("Replace the installed pachuli with the newer version"))
         pachuli_btn.add_css_class("suggested-action")
         pachuli_btn.set_valign(Gtk.Align.CENTER)
 
@@ -5925,6 +5946,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         aur_group.add(pachuli_row)
 
     inc_row = Adw.SwitchRow()
+    inc_row.set_tooltip_text(tr("Also look for new versions of AUR packages"))
     inc_row.set_title(tr("Include AUR in update checks"))
     inc_row.set_active(s.get("include_aur_updates", True))
     inc_row.connect("notify::active", lambda r, _: (
@@ -5942,6 +5964,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         apt_group = Adw.PreferencesGroup()
         apt_group.set_title(tr("Performance"))
         apt_row = Adw.ActionRow()
+        apt_row.set_tooltip_text(tr("Optional component that makes package queries faster"))
         apt_row.set_title(tr("python3-apt not installed"))
         apt_row.set_subtitle(tr(
             "Speeds up package info, listing and update checks, and lets "
@@ -5949,6 +5972,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
             "Pachul works without it, just a bit slower. Restart Pachul "
             "after installing for it to take effect."))
         apt_btn = Gtk.Button(label=tr("Install python3-apt"))
+        apt_btn.set_tooltip_text(tr("Install python3-apt for faster package queries"))
         apt_btn.add_css_class("suggested-action")
         apt_btn.set_valign(Gtk.Align.CENTER)
 
@@ -5967,12 +5991,14 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         dnf_group = Adw.PreferencesGroup()
         dnf_group.set_title(tr("Performance"))
         dnf_row = Adw.ActionRow()
+        dnf_row.set_tooltip_text(tr("Optional component that makes package queries faster"))
         dnf_row.set_title(tr("python3-libdnf5 not installed"))
         dnf_row.set_subtitle(tr(
             "Speeds up package info, listing and update checks. "
             "Pachul works without it, just a bit slower. Restart Pachul "
             "after installing for it to take effect."))
         dnf_btn = Gtk.Button(label=tr("Install python3-libdnf5"))
+        dnf_btn.set_tooltip_text(tr("Install python3-libdnf5 for faster package queries"))
         dnf_btn.add_css_class("suggested-action")
         dnf_btn.set_valign(Gtk.Align.CENTER)
 
@@ -6036,6 +6062,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
             save_settings({setting_key: r.get_active()}), on_changed()))
 
         btn = Gtk.Button()
+        btn.set_tooltip_text(tr("Install or remove this package source on the system"))
         btn.set_valign(Gtk.Align.CENTER)
         row.add_suffix(btn)
 
@@ -6112,6 +6139,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
            "it will stop working until it's reinstalled."),
         tr("Install Flatpak"), tr("Uninstall Flatpak"))
     extra_group.add(fp_row)
+    fp_row.set_tooltip_text(tr("Switch on to include {name} apps in lists and searches").format(name="Flatpak"))
 
     sn_row = _pkgsource_row(
         "Snap", "snap_enabled", snap_available, invalidate_snap_available_cache,
@@ -6121,6 +6149,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
            "working until it's reinstalled."),
         tr("Install Snap"), tr("Uninstall Snap"))
     extra_group.add(sn_row)
+    sn_row.set_tooltip_text(tr("Switch on to include {name} apps in lists and searches").format(name="Snap"))
     page.add(extra_group)
 
     # Behaviour
@@ -6133,6 +6162,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         if subtitle:
             row.set_subtitle(subtitle)
         row.set_active(s.get(key, True))
+        row.set_tooltip_text(tr({"confirm_remove": "Ask for confirmation before anything is uninstalled", "check_updates_on_start": "Look for updates each time Pachul starts", "notify_updates": "Show a desktop notification when updates are found", "startup_healthcheck_enabled": "Check the system for common problems when Pachul starts"}[key]))
         row.connect("notify::active", lambda r, _: save_settings({key: r.get_active()}))
         beh.add(row)
 
@@ -6151,6 +6181,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     use_snap = bool(snapbridge.executable())
     modes = ["auto", "ask", "off"]
     snap_row = Adw.ComboRow()
+    snap_row.set_tooltip_text(tr("Whether a restore point is created before upgrading the system"))
     snap_row.set_title(tr("Restore point before system upgrades"))
     snap_row.set_model(Gtk.StringList.new([tr("Automatic"), tr("Ask"), tr("Off")]))
     if use_snap and snapbridge.hook_installed():
@@ -6173,6 +6204,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     beh.add(snap_row)
     if use_snap and run_terminal_fn:
         points_row = Adw.ActionRow()
+        points_row.set_tooltip_text(tr("Create and manage restore points of the system"))
         points_row.set_title(tr("System restore"))
         points_row.set_activatable(True)
         points_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
@@ -6192,8 +6224,10 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     _busy = [False]   # guards against the switches re-triggering each other
 
     follow_row = Adw.SwitchRow()
+    follow_row.set_tooltip_text(tr("Use the light or dark setting of your desktop"))
     follow_row.set_title(tr("Follow System"))
     dark_row = Adw.SwitchRow()
+    dark_row.set_tooltip_text(tr("Show Pachul in dark colours"))
     dark_row.set_title(tr("Dark Mode"))
 
     follow_row.set_active(cur_scheme not in ("light", "dark"))
@@ -6238,10 +6272,12 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
     lang_group.set_title(tr("Language"))
     lang_group.set_description(tr("Changes apply immediately"))
 
-    lang_opts = ["en", "de", "fr", "it"]
+    lang_opts = ["en", "de", "fr", "it", "es", "pt_BR"]
     lang_row = Adw.ComboRow()
+    lang_row.set_tooltip_text(tr("Language of the user interface"))
     lang_row.set_title(tr("Language"))
-    lang_row.set_model(Gtk.StringList.new([tr("English"), tr("German"), tr("French"), tr("Italian")]))
+    lang_row.set_model(Gtk.StringList.new([tr("English"), tr("German"), tr("French"), tr("Italian"),
+                                            tr("Spanish"), tr("Portuguese (Brazil)")]))
     cur_lang = get_language()
     lang_row.set_selected(lang_opts.index(cur_lang) if cur_lang in lang_opts else 0)
     lang_row.connect("notify::selected", lambda r, _: (
@@ -6256,6 +6292,7 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
         "A persistent icon showing the pending update count"))
 
     autostart_row = Adw.SwitchRow()
+    autostart_row.set_tooltip_text(tr("Start the tray icon automatically when you log in"))
     autostart_row.set_title(tr("Start automatically at login"))
     autostart_row.set_active(is_autostart_enabled())
 
@@ -6280,12 +6317,14 @@ def show_preferences(parent, on_changed, app_dir=None, run_terminal_fn=None):
 
     interval_opts = ["hourly", "6h", "daily"]
     interval_row = Adw.ComboRow()
+    interval_row.set_tooltip_text(tr("How often the background check runs"))
     interval_row.set_title(tr("Check interval"))
     interval_row.set_model(Gtk.StringList.new([tr("Hourly"), tr("Every 6 hours"), tr("Daily")]))
     cur_int = s.get("bg_check_interval", "daily")
     interval_row.set_selected(interval_opts.index(cur_int) if cur_int in interval_opts else 2)
 
     bg_row = Adw.SwitchRow()
+    bg_row.set_tooltip_text(tr("Regularly check for updates, even when Pachul is closed"))
     bg_row.set_title(tr("Run background update checks"))
     bg_row.set_active(is_update_timer_enabled())
 
@@ -6372,15 +6411,15 @@ def _help_function_groups(parent):
             "and counters), the package list in the middle (with the search"
             " bar) and the details of the selected package on the right. "
             "The header bar at the top gives access to Packages, Tools, "
-            "Preferences, Help and About Pachul.")))
+            "Preferences and Help.")))
     _rows.append((tr("Header bar buttons"),
          tr(
             "Packages: sync, check for updates and actions for the selected"
             " packages. Tools (Ctrl+T): a searchable overview of all "
             "maintenance, repair and system tools — type a word and press "
             "Enter to open the first match. Preferences (Ctrl+,): all "
-            "settings. Help (F1): this window. About Pachul: version, "
-            "license and system info for bug reports.")))
+            "settings. Help (F1): this window, with About Pachul at the top "
+            "(version, license and system info for bug reports).")))
     _rows.append((tr("Sidebar counters"),
          tr(
             "The three cards at the top of the sidebar show the total "
@@ -6891,10 +6930,7 @@ def show_startup_healthcheck_dialog(parent, findings, activate_fn, rescan_fn=Non
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     refresh_btn = Gtk.Button()
     refresh_btn.set_child(themed_image("view-refresh-symbolic", 16))
     refresh_btn.set_tooltip_text(tr("Check again"))
@@ -6953,6 +6989,7 @@ def show_startup_healthcheck_dialog(parent, findings, activate_fn, rescan_fn=Non
                 row.set_subtitle(GLib.markup_escape_text(f["detail"]))
                 row.set_subtitle_lines(0)
             btn = Gtk.Button(label=tr("Open"))
+            btn.set_tooltip_text(tr("Open the tool that deals with this finding"))
             btn.add_css_class("suggested-action")
             btn.set_valign(Gtk.Align.CENTER)
 
@@ -6993,7 +7030,7 @@ def show_startup_healthcheck_dialog(parent, findings, activate_fn, rescan_fn=Non
 
 
 def show_help_dialog(parent):
-    dialog = Adw.Window()
+    dialog = DropdownWindow(parent, "help")
     dialog.set_title(tr("Help"))
     # As tall as, and almost as wide as, the main window's startup size
     # (1240x780, see set_default_size() in window.py) rather than a small
@@ -7007,10 +7044,7 @@ def show_help_dialog(parent):
     dialog.set_modal(True)
 
     tv, hdr = _toolbar_with_header()
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     # Search field: the help is long now, so let people jump to a topic.
@@ -7030,6 +7064,24 @@ def show_help_dialog(parent):
 
     # (group_widget, [(row, haystack), …]) — kept for live filtering
     help_groups = []
+
+    # ── „Über Pachul“, zuoberst ──
+    def _open_about(*_):
+        # Beide Fenster sind modal: erst die Hilfe schliessen.
+        dialog.close()
+        parent.get_application().activate_action("about", None)
+
+    about_group = Adw.PreferencesGroup()
+    about_row = Adw.ActionRow()
+    about_name = tr("About Pachul")
+    about_desc = tr("Version, license and system info for bug reports.")
+    about_row.set_title(GLib.markup_escape_text(about_name))
+    about_row.set_subtitle(GLib.markup_escape_text(about_desc))
+    about_row.set_activatable(True)
+    about_row.connect("activated", _open_about)
+    about_group.add(about_row)
+    help_groups.append((about_group, [(about_row, f"{about_name} {about_desc}".casefold())]))
+    outer.append(about_group)
 
     # ── Functions, grouped like the Packages / Tools hubs ──
     for title, rows in _help_function_groups(parent):

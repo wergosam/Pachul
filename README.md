@@ -12,7 +12,7 @@
 [![AUR](https://img.shields.io/badge/AUR-available-5277C3)](https://aur.archlinux.org)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A90D9)](https://gtk.org)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org)
-[![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20FR%20%7C%20IT-success)](#-language--sprache)
+[![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20FR%20%7C%20IT%20%7C%20ES%20%7C%20PT--BR-success)](#-language--sprache)
 
 **[English](#-english)** · **[Deutsch](#-deutsch)**
 
@@ -223,7 +223,8 @@ pachul/
 ├── backupdialog.py # GTK front end for rsyncbackup.py (profiles, restore)
 ├── styles.py       # Application-wide CSS
 ├── icons.py        # Icon theme handling
-├── i18n.py         # Dictionary-based translations (EN / DE / FR / IT)
+├── i18n.py         # Translation loader
+├── lang/           # One JSON file per language (DE / FR / IT / ES / PT-BR)
 ├── screenshots/    # README assets
 └── requirements.txt
 ```
@@ -257,7 +258,7 @@ Pull requests are welcome. For major changes, please [open an issue](https://git
 4. Push to the branch: `git push origin feature/my-feature`
 5. Open a Pull Request
 
-New UI strings should be added to all four language tables in `i18n.py` (`STRINGS_DE`, `STRINGS_FR`, `STRINGS_IT`) to keep translations complete.
+New UI strings should be added to every file in `lang/` (the English text is the key). Spanish and Brazilian Portuguese are still incomplete.
 
 ---
 
@@ -339,7 +340,7 @@ Pachul folgt den GNOME-Gestaltungsrichtlinien (HIG) und passt sich automatisch a
 - **Update-Verwaltung** — alle verfügbaren Updates auf einen Blick, mit einem Klick alle oder einzeln aktualisieren, mit Live-Fortschrittsbalken in Prozent, direkt aus der Ausgabe des jeweiligen Paketmanagers ausgelesen
 - **Mehrfachauswahl-Sammelaktionen** — Pakete per Checkbox ankreuzen und alle zusammen installieren, entfernen, sperren oder als explizit/Abhängigkeit markieren; die Auswahl bleibt auch bei Such-/Filteränderungen erhalten
 - **Downgrade auf jeder Distro** — eine ältere zwischengespeicherte `.deb`-/`.rpm`-/Pacman-Paketversion neu installieren, auf Debian/Ubuntu zusätzlich jede über `apt-cache madison` noch auflösbare Version, jeweils über den nativen Downgrade-Befehl der jeweiligen Distro (`apt-get install --allow-downgrades`, `dnf downgrade`, `zypper install --oldpackage`, oder eine zwischengespeicherte Version unter `/var/cache/pacman/pkg` auf Arch)
-- **Detailansicht** — Beschreibung, Abhängigkeiten, Größe, Installationsgrund, Build-/Installationsdatum sowie die vollständige rohe Paketinfo-Ausgabe zu jedem Paket
+- **Detailansicht** — Beschreibung, Abhängigkeiten, Grösse, Installationsgrund, Build-/Installationsdatum sowie die vollständige rohe Paketinfo-Ausgabe zu jedem Paket
 
 ### AUR-Helfer (Arch/Manjaro) <a id="pachuli-de"></a>
 - **yay, paru, pikaur oder pachuli** — was immer installiert ist, wird automatisch erkannt und für AUR-Suche, -Installation, -Aktualisierung und -Entfernung genutzt; die Rangfolge (oder eine feste Wahl) lässt sich unter Einstellungen → AUR-Helfer festlegen
@@ -356,7 +357,7 @@ Pachul folgt den GNOME-Gestaltungsrichtlinien (HIG) und passt sich automatisch a
 - **Drittanbieter-Repository-Verwaltung** — aktivierte Repos einsehen und umschalten; unter Arch `pacman.conf` direkt bearbeiten, auf anderen Distros **PPAs** (Debian/Ubuntu, inkl. moderner deb822-`.sources`-Dateien), **COPR** (Fedora) und **OBS-Repositories** (openSUSE) hinzufügen/entfernen
 - Konfigurationsdateien anzeigen/zusammenführen (`.pacnew` / `.pacsave`) mit Diff-Ansicht nebeneinander
 - Paketverlauf
-- Systeminformationen — Betriebssystem, Kernel, Hardware, Paketanzahl und Cache-Größe auf einen Blick
+- Systeminformationen — Betriebssystem, Kernel, Hardware, Paketanzahl und Cache-Grösse auf einen Blick
 - Paketlisten exportieren/importieren — praktisch, um ein Setup auf einem neuen Rechner zu reproduzieren
 - **Backup (rsync)** — Ordner mit `rsync` auf ein anderes Laufwerk sichern: Im *Snapshot*-Modus wird jeder Lauf zu einer datierten, durchsuchbaren Kopie, in der unveränderte Dateien per Hardlink verknüpft sind (kein zusätzlicher Platz) und alte Backups automatisch entfernt werden; im *Spiegel*-Modus bleibt eine Kopie aktuell. Mit Vorlagen für Home-/System-Backups, Ausschlussmustern, Wiederherstellung von allem oder einzelnen Dateien/Ordnern (an den Originalort — ersetzte Dateien bleiben in `~/.local/share/pachul/restore-undo` erhalten — oder in einen anderen Ordner), Testlauf, optionalen Administratorrechten über `pkexec` und optionalem `systemd --user`-Timer. Sicherheitsnetze: Als Ziel dienen nur leere oder von Pachul angelegte Ordner, nicht eingehängte USB-Laufwerke werden erkannt, und ein Backup wird erst nach erfolgreichem rsync abgeschlossen (und erst dann werden alte entfernt). Auch ohne Oberfläche nutzbar: `python3 rsyncbackup.py --help`
 - **Lokales Paket installieren…** — eine heruntergeladene Datei manuell installieren: ein fertiges Arch-Paket (`*.pkg.tar.*`, erkannt an der `.PKGINFO`) per `pacman -U`, ein Quell-Tarball mit `PKGBUILD` (z. B. ein AUR-Snapshot als `.tar.gz`) per `makepkg` + `pacman -U` — das PKGBUILD wird vorher zur Prüfung angezeigt, entpackt wird erst nach deiner Bestätigung — eine `.deb` / `.rpm` unter Debian/Ubuntu bzw. Fedora/openSUSE oder ein Flatpak-Bundle (`.flatpak`) / eine Referenz (`.flatpakref`), pro Benutzer installiert per `flatpak install --user`
@@ -470,7 +471,8 @@ pachul/
 ├── backupdialog.py # GTK-Oberfläche für rsyncbackup.py (Profile, Wiederherstellung)
 ├── styles.py       # Anwendungsweites CSS
 ├── icons.py        # Icon-Theme-Verwaltung
-├── i18n.py         # Wörterbuch-basierte Übersetzungen (EN / DE / FR / IT)
+├── i18n.py         # Lädt die Übersetzungen
+├── lang/           # Eine JSON-Datei je Sprache (DE / FR / IT / ES / PT-BR)
 ├── screenshots/    # README-Grafiken
 └── requirements.txt
 ```
@@ -496,7 +498,7 @@ Einen Fehler gefunden, der hier nicht behandelt wird? Bitte [ein Issue eröffnen
 
 ## Mitwirken
 
-Pull Requests sind willkommen. Bei größeren Änderungen bitte zuerst [ein Issue eröffnen](https://github.com/wergosam/Pachul/issues), um das gewünschte Vorhaben zu besprechen.
+Pull Requests sind willkommen. Bei grösseren Änderungen bitte zuerst [ein Issue eröffnen](https://github.com/wergosam/Pachul/issues), um das gewünschte Vorhaben zu besprechen.
 
 1. Repository forken
 2. Feature-Branch erstellen: `git checkout -b feature/my-feature`
@@ -504,7 +506,7 @@ Pull Requests sind willkommen. Bei größeren Änderungen bitte zuerst [ein Issu
 4. Branch pushen: `git push origin feature/my-feature`
 5. Pull Request eröffnen
 
-Neue UI-Texte sollten in allen vier Sprachtabellen in `i18n.py` (`STRINGS_DE`, `STRINGS_FR`, `STRINGS_IT`) ergänzt werden, damit die Übersetzungen vollständig bleiben.
+Neue UI-Texte sollten in jeder Datei unter `lang/` ergänzt werden (der englische Text ist der Schlüssel). Spanisch und brasilianisches Portugiesisch sind noch unvollständig.
 
 ---
 

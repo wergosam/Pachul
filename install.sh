@@ -44,7 +44,7 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY_MODULES=(
     app.py backend.py dialogs.py distro.py i18n.py icons.py localpkg.py
     models.py pkgmanager.py pkgmanager_native.py styles.py toolshub.py
-    window.py notifier.py tray.py snapbridge.py backupdialog.py rsyncbackup.py
+    window.py notifier.py tray.py snapbridge.py backupdialog.py rsyncbackup.py dropdown.py
 )
 # Icons that are copied both to DATA_DIR and to the hicolor theme
 ICON_FILES=("${ICON_ID}.svg" "${BW_ICON_ID}.svg")
@@ -107,7 +107,8 @@ fi
 # ── Are all files here? ──────────────────────────────────────────────────────
 info "Checking source files…"
 absent=()
-for rel in "${PY_MODULES[@]}" "${ICON_FILES[@]}"; do
+LANG_FILES=(lang/de.json lang/fr.json lang/it.json lang/es.json lang/pt_BR.json)
+for rel in "${PY_MODULES[@]}" "${ICON_FILES[@]}" "${LANG_FILES[@]}"; do
     [[ -f "${SRC_DIR}/${rel}" ]] || absent+=("$rel")
 done
 if (( ${#absent[@]} > 0 )); then
@@ -208,6 +209,10 @@ fi
 info "Installing Pachul modules to ${DATA_DIR}…"
 install -d "$DATA_DIR"
 for rel in "${PY_MODULES[@]}" "${ICON_FILES[@]}"; do
+    install -m 644 "${SRC_DIR}/${rel}" "${DATA_DIR}/${rel}"
+done
+install -d "${DATA_DIR}/lang"
+for rel in "${LANG_FILES[@]}"; do
     install -m 644 "${SRC_DIR}/${rel}" "${DATA_DIR}/${rel}"
 done
 success "Modules installed."

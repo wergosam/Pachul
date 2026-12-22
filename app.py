@@ -155,7 +155,7 @@ class pachulApp(Adw.Application):
                     shutil.copyfile(ICON_SOURCE, ICON_DEST)
         except OSError as e:
             # Icon-Registrierung ist ein Nice-to-have, kein Muss — ein
-            # Berechtigungsproblem hier soll die App nicht mitreißen.
+            # Berechtigungsproblem hier soll die App nicht mitreissen.
             print(f"[pachul] Icon-Registrierung fehlgeschlagen: {e}")
             return
 

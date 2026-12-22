@@ -29,7 +29,7 @@ from .models import (
 )
 
 DEFAULT_SNAPSHOT_DIR = Path("/.snapshots/pachul-snap")
-# Timeshift-Snapshots heißen nach ihrem Zeitstempel, z. B. 2026-12-14_08-30-00
+# Timeshift-Snapshots heissen nach ihrem Zeitstempel, z. B. 2026-12-14_08-30-00
 OWN_PREFIX = "pachul-snap:"
 TIMESHIFT_NAME_RE = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}")
 
@@ -109,7 +109,7 @@ class SnapshotBackend:
             if not grub_ready:
                 steps.append("Optional: 'grub-btrfs' installieren, um aus GRUB in Snapshots zu booten")
             steps.append("Ersten Snapshot erstellen (z. B. über 'Snapshot erstellen' oder '--reason pre-update')")
-            steps.append("Regelmäßige Bereinigung festlegen (z. B. '--keep 5')")
+            steps.append("Regelmässige Bereinigung festlegen (z. B. '--keep 5')")
             ready = True
             summary = "System bereit für native Btrfs-Snapshots mit pachul-snap."
         elif "timeshift" in helpers:

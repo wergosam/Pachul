@@ -20,8 +20,9 @@ from gi.repository import Gtk, Adw, GLib, Gio
 
 import pkgmanager
 import rsyncbackup as rb
+from dropdown import DropdownWindow
 from i18n import tr
-from dialogs import _toolbar_with_header, _pad, _vbox, _hbox, _btn, _centered
+from dialogs import _toolbar_with_header, _pad, _vbox, _hbox, _btn, _centered, show_x_button
 
 _esc = GLib.markup_escape_text
 
@@ -73,7 +74,7 @@ def _new_window(parent, title, width, height):
     win.set_title(title)
     win.set_default_size(width, height)
     win.set_resizable(True)
-    win.set_transient_for(parent)
+    win.set_transient_for(parent.get_root())
     win.set_modal(True)
     return win
 
@@ -89,11 +90,11 @@ def _scroll(child):
 # ─── Hauptdialog: Profile ────────────────────────────────────────────────────
 
 def show_backup_dialog(parent, run_terminal_fn):
-    dialog = _new_window(parent, tr("Backup (rsync)"), 680, 640)
+    dialog = DropdownWindow(parent, "backup")
+    dialog.set_title(tr("Backup (rsync)"))
+    dialog.set_default_size(680, 640)
     tv, hdr = _toolbar_with_header()
-    close_btn = _btn(tr("Close"), "flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    show_x_button(hdr)
     tv.add_top_bar(hdr)
 
     outer = _pad(_vbox(16), start=16, end=16, top=16, bottom=24)
@@ -115,6 +116,7 @@ def show_backup_dialog(parent, run_terminal_fn):
         row.set_subtitle(tr("The backup tool needs the program “rsync”."))
         install = _btn(tr("Install rsync"), "suggested-action")
         install.set_valign(Gtk.Align.CENTER)
+        _tip(install, "Installs the program rsync. The progress is shown in the terminal panel.")
         install.connect("clicked", lambda *_: (
             dialog.close(), run_terminal_fn(_install_rsync_cmd(), tr("Install rsync"))))
         row.add_suffix(install)
@@ -178,6 +180,7 @@ def show_backup_dialog(parent, run_terminal_fn):
         row.set_title(_esc(p.name))
         row.set_subtitle(_esc("\n".join(parts)))
         row.set_subtitle_lines(5)
+        _tip(row, "Overview of this profile: type, sources, destination, last run and schedule.")
 
         run = _btn(tr("Back Up Now"), "suggested-action")
         run.set_valign(Gtk.Align.CENTER)
@@ -284,6 +287,15 @@ _SUGGESTIONS = (
 )
 
 
+_OPTION_TIPS = {
+    "short_paths": "Shortens the paths in the backup: the full folder structure from / is not recreated.",
+    "safe_links": "Symbolic links pointing outside the copied folders are not copied.",
+    "skip_owner": "Owner and group are not copied. Avoids errors on drives that cannot store them.",
+    "list_files": "The terminal panel lists each file while it is being copied.",
+    "write_log": "Keeps a record of each run, useful for looking up errors later.",
+}
+
+
 _TEMPLATES = ("home", "system", "empty")
 
 
@@ -295,7 +307,9 @@ def _show_editor(parent, existing, on_saved):
     tv, hdr = _toolbar_with_header()
     cancel = _btn(tr("Cancel"), "flat")
     cancel.connect("clicked", lambda *_: editor.close())
+    _tip(cancel, "Close without saving. Your changes are discarded.")
     save = _btn(tr("Save"), "suggested-action")
+    _tip(save, "Save this backup profile. This does not start a backup.")
     hdr.pack_start(cancel)
     hdr.pack_end(save)
     tv.add_top_bar(hdr)
@@ -372,6 +386,7 @@ def _show_editor(parent, existing, on_saved):
         for s in list(sources):
             r = Adw.ActionRow()
             r.set_title(_esc(s))
+            _tip(r, "This folder or file is included in the backup.")
             rm = _btn(tr("Remove"), "flat")
             rm.set_valign(Gtk.Align.CENTER)
             _tip(rm, "Remove this entry from the backup list. The original is not touched.")
@@ -463,6 +478,7 @@ def _show_editor(parent, existing, on_saved):
         for d in list(skip_dirs):
             r = Adw.ActionRow()
             r.set_title(_esc(d))
+            _tip(r, "This folder is left out of the backup, including everything inside it.")
             rm = _btn(tr("Remove"), "flat")
             rm.set_valign(Gtk.Align.CENTER)
             _tip(rm, "Stop skipping this folder. It will be backed up again.")
@@ -595,6 +611,24 @@ def _show_editor(parent, existing, on_saved):
     _tip(sched_row, "Starts this backup automatically at the chosen interval, without asking.")
     for w in (one_fs, acl, root_sw, bw_row, sched_row):
         opt.add(w)
+    script = {}
+    for key, title, sub in (
+        ("short_paths", tr("Copy folders directly into the destination"),
+         tr("Saves /home/name as destination/name instead of destination/home/name. Do not change this for an existing backup.")),
+        ("safe_links", tr("Skip links that point outside the backup"),
+         tr("Same as the rsync option --safe-links.")),
+        ("skip_owner", tr("Do not keep owner and group"),
+         tr("Useful for exFAT and NTFS drives.")),
+        ("list_files", tr("Show every copied file"),
+         tr("Same as the rsync option -v.")),
+        ("write_log", tr("Write a log file"),
+         tr("Saved in .local/state/pachul/backup under your home folder.")),
+    ):
+        row = Adw.SwitchRow(title=title, subtitle=sub)
+        row.set_active(getattr(p0, key))
+        _tip(row, _OPTION_TIPS[key])
+        opt.add(row)
+        script[key] = row
     outer.append(opt)
 
     def _sync_root(*_):
@@ -644,6 +678,7 @@ def _show_editor(parent, existing, on_saved):
         excludes += [rb.folder_exclude(d) for d in skip_dirs]
         excludes += _patterns()
         return rb.Profile(
+            **{k: row.get_active() for k, row in script.items()},
             name=name_row.get_text().strip(), sources=list(sources), dest=dest[0],
             mode=rb.MODES[mode_row.get_selected()], keep=int(keep_row.get_value()),
             excludes=list(dict.fromkeys(excludes)), one_file_system=one_fs.get_active(),
@@ -695,6 +730,7 @@ def _show_restore(manager, p, run_terminal_fn):
     tv, hdr = _toolbar_with_header()
     cancel = _btn(tr("Cancel"), "flat")
     cancel.connect("clicked", lambda *_: win.close())
+    _tip(cancel, "Close this window without restoring anything.")
     hdr.pack_end(cancel)
     tv.add_top_bar(hdr)
 
@@ -709,6 +745,7 @@ def _show_restore(manager, p, run_terminal_fn):
 
     snap_row = Adw.ComboRow()
     snap_row.set_title(tr("Backup"))
+    _tip(snap_row, "Choose which backup, by date and time, to restore from.")
     labels = [f"{s.time:%Y-%m-%d %H:%M}" + (f"  ({tr('latest')})" if i == 0 else "")
               for i, s in enumerate(snaps)]
     snap_row.set_model(Gtk.StringList.new(labels))
@@ -720,21 +757,24 @@ def _show_restore(manager, p, run_terminal_fn):
 
     only_row = Adw.EntryRow()
     only_row.set_title(tr("Only this file or folder (original path, optional)"))
+    _tip(only_row, "Restore only this file or folder. Leave empty to restore everything.")
 
     def _from_snapshot(path):
         base = _snap_path().rstrip("/")
         only_row.set_text(path[len(base):] if path.startswith(base + "/") else path)
 
     def _browse(kind):
-        first = rb._norm(p.sources[0]).lstrip("/") if p.sources else ""
+        first = rb._rel(p, rb._norm(p.sources[0])) if p.sources else ""
         start = str(Path(_snap_path()) / first)
         _choose(win, tr("Choose from the backup"), kind, _from_snapshot,
                 start if Path(start).is_dir() else _snap_path())
     b_file = _btn(tr("File…"), "flat")
     b_file.set_valign(Gtk.Align.CENTER)
+    _tip(b_file, "Pick a single file from the backup.")
     b_file.connect("clicked", lambda *_: _browse("file"))
     b_dir = _btn(tr("Folder…"), "flat")
     b_dir.set_valign(Gtk.Align.CENTER)
+    _tip(b_dir, "Pick a folder from the backup.")
     b_dir.connect("clicked", lambda *_: _browse("folder"))
     only_row.add_suffix(b_file)
     only_row.add_suffix(b_dir)
@@ -746,12 +786,15 @@ def _show_restore(manager, p, run_terminal_fn):
     target.set_title(tr("Restore to"))
     where_row = Adw.ComboRow()
     where_row.set_title(tr("Location"))
+    _tip(where_row, "Restore to where the files came from, or into another folder.")
     where_row.set_model(Gtk.StringList.new([tr("Original location"), tr("Another folder")]))
     target.add(where_row)
     to_row = Adw.EntryRow()
     to_row.set_title(tr("Folder to restore into"))
+    _tip(to_row, "The folder the restored files are copied into.")
     pick = _btn(tr("Choose…"), "flat")
     pick.set_valign(Gtk.Align.CENTER)
+    _tip(pick, "Choose the folder to restore into.")
     pick.connect("clicked", lambda *_: _choose(win, tr("Restore Into"), "folder", to_row.set_text,
                                                str(Path.home())))
     to_row.add_suffix(pick)
@@ -810,8 +853,10 @@ def _show_restore(manager, p, run_terminal_fn):
     buttons = _hbox(12)
     buttons.set_halign(Gtk.Align.CENTER)
     prev_btn = _btn(tr("Preview"))
+    _tip(prev_btn, "Shows what would be restored, without changing anything.")
     prev_btn.connect("clicked", _preview)
     go_btn = _btn(tr("Restore"), "suggested-action")
+    _tip(go_btn, "Starts the restore. You are asked first before original files are replaced.")
     go_btn.connect("clicked", _restore)
     buttons.append(prev_btn)
     buttons.append(go_btn)

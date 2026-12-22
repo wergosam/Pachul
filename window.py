@@ -66,6 +66,7 @@ ICON_CLEAN_CACHE = [
 ]
 from i18n import tr, get_language
 import localpkg
+from dropdown import DropdownHost
 from toolshub import show_tools_dialog, show_packages_dialog
 from backupdialog import show_backup_dialog
 from dialogs import (
@@ -310,22 +311,27 @@ class DetailPanel:
         self.btn_install = action_btn(
             None, tr("Install"),
             "suggested-action", "install-btn", callback=on_install)
+        self.btn_install.set_tooltip_text(tr('Installs every package that is ticked in the list. If AUR packages are among them, the AUR helper builds them. You can follow the progress in the terminal panel.'))
         self.btn_install.set_sensitive(False)
         self.btn_remove = action_btn(
             None, tr("Uninstall"),
             "destructive-action", "remove-btn", callback=on_remove)
+        self.btn_remove.set_tooltip_text(tr('Removes the ticked packages from the system. By default you are asked to confirm first. Programs that depend on them may be affected, so read the confirmation carefully.'))
         self.btn_remove.set_sensitive(False)
         self.btn_reinstall = action_btn(
             None, tr("Reinstall"), callback=on_reinstall)
+        self.btn_reinstall.set_tooltip_text(tr('Installs the same package once more over the existing one. This can repair damaged or missing files of the program. Your settings are normally kept.'))
         self.btn_reinstall.set_sensitive(False)
         self.btn_reinstall.add_css_class("flat")
         self.btn_downgrade = action_btn(
             None, tr("Downgrade"), callback=on_downgrade)
+        self.btn_downgrade.set_tooltip_text(tr('Lists older versions that are still available and installs the one you pick. Use it when the newest version has a bug. Consider holding the package afterwards so it is not upgraded again.'))
         self.btn_downgrade.set_sensitive(False)
         self.btn_downgrade.add_css_class("flat")
         self.btn_hold = action_btn(
             None, tr("Ignore Updates"),
             callback=on_hold)
+        self.btn_hold.set_tooltip_text(tr('Excludes the selected packages from upgrades so they stay on the version you have now. Use it again on a held package to let it update normally.'))
         self.btn_hold.set_sensitive(False)
         self.btn_hold.add_css_class("flat"); self.btn_hold.add_css_class("hold-btn")
         for btn in (self.btn_install, self.btn_remove, self.btn_reinstall,
@@ -767,19 +773,20 @@ class pachulWindow(Adw.ApplicationWindow):
         self.content_hdr.set_show_back_button(False)
 
         menu_box = _make_box(False, 2)
-        for entry in (
-            self._header_text_btn(tr("Packages"),    on_click=self._on_show_packages),
-            self._header_text_btn(tr("Tools"),       on_click=self._on_show_tools),
-            *([self._header_text_btn(
-                tr("System restore"),
-                on_click=lambda *_: show_restore_points(self, self._run_terminal))]
+        buttons = {}
+        for key, label, kwargs in (
+            ("packages", tr("Packages"), {"on_click": self._on_show_packages}),
+            ("tools", tr("Tools"), {"on_click": self._on_show_tools}),
+            *([("restore", tr("System restore"), {
+                "on_click": lambda *_: show_restore_points(self, self._run_terminal)})]
               if snapbridge.executable() else []),
-            self._header_text_btn(tr("Backup"),      on_click=self._on_show_rsync_backup),
-            self._header_text_btn(tr("Preferences"), action="app.preferences"),
-            self._header_text_btn(tr("Help"),        action="app.shortcuts"),
-            self._header_text_btn(tr("About Pachul"), action="app.about"),
+            ("backup", tr("Backup"), {"on_click": self._on_show_rsync_backup}),
+            ("preferences", tr("Preferences"), {"action": "app.preferences"}),
+            ("help", tr("Help"), {"action": "app.shortcuts"}),
         ):
-            menu_box.append(entry)
+            buttons[key] = self._header_text_btn(label, **kwargs)
+            buttons[key].set_tooltip_text(tr({"packages": 'Opens the package actions: sync the package lists, check for updates, reload the list, and actions for the packages you have selected.', "tools": 'Opens a searchable overview of all maintenance, repair and system tools, grouped by topic. Type a word and press Enter to open the first match. Shortcut: Ctrl+T.', "restore": 'Create restore points of the system and go back to one if an update breaks something. Your personal files in /home are not rolled back.', "backup": 'Back up your own files and folders with rsync to another drive, set up schedules, and restore from earlier backups, either everything or just single files.', "preferences": 'Settings for the AUR helper, extra package sources like Flatpak and Snap, update checks and notifications, appearance, language and the background service. Shortcut: Ctrl+,', "help": 'Explains every function of Pachul in plain words and lists all keyboard shortcuts. The About page with version and system info for bug reports is at the top. Shortcut: F1.'}[key]))
+            menu_box.append(buttons[key])
         self.content_hdr.pack_end(menu_box)
 
         self.content_tv = Adw.ToolbarView()
@@ -797,7 +804,9 @@ class pachulWindow(Adw.ApplicationWindow):
         split.set_content(right_page)
 
         self._toast_overlay = Adw.ToastOverlay()
-        self._toast_overlay.set_child(split)
+        self.dropdown_host = DropdownHost(split, self.content_hdr)
+        self.dropdown_host.buttons = buttons
+        self._toast_overlay.set_child(self.dropdown_host)
         self.set_content(self._toast_overlay)
 
     # ── List + Detail ────────────────────────────────────────────────────────
@@ -852,6 +861,7 @@ class pachulWindow(Adw.ApplicationWindow):
         ]
         for key, icon, label, cnt, badge_cls in top_items:
             top_row_widget = NavRow(icon, label, cnt, badge_cls)
+            top_row_widget.set_tooltip_text(tr("Show all packages, installed and available" if key == "all" else "Show only packages with an available update"))
             self._nav_rows[key] = top_row_widget
             self.nav_listbox.append(top_row_widget)
         outer.append(self.nav_listbox)
@@ -894,10 +904,12 @@ class pachulWindow(Adw.ApplicationWindow):
             preseed_repos.append("flatpak")
 
         row = NavRow("list-add-symbolic", tr("All New Packages"), 0, "count-new")
+        row.set_tooltip_text(tr("Show all packages that are not installed yet"))
         self.new_listbox.append(row)
         self._new_nav_rows["not_installed"] = row
         for key in preseed_repos:
             row = NavRow(self._repo_icon_map[key], key, 0, "count-new")
+            row.set_tooltip_text(tr("Not yet installed packages from {repo}").format(repo=key))
             self.new_listbox.append(row)
             self._new_nav_rows[f"new:{key}"] = row
         self.new_listbox.select_row(self._new_nav_rows["not_installed"])
@@ -915,10 +927,12 @@ class pachulWindow(Adw.ApplicationWindow):
         # (status installed/update), just relocated here from the top
         # section and relabelled to match its new context.
         installed_row = NavRow("emblem-ok-symbolic", tr("All Installed Packages"), 0, None)
+        installed_row.set_tooltip_text(tr("Show all installed packages"))
         self.repo_listbox.append(installed_row)
         self._repo_nav_rows["installed"] = installed_row
         for key in preseed_repos:
             installed_nav = NavRow(self._repo_icon_map[key], key, 0, "count-badge")
+            installed_nav.set_tooltip_text(tr("Installed packages from {repo}").format(repo=key))
             self._repo_nav_rows[key] = installed_nav
             self.repo_listbox.append(installed_nav)
         outer.append(self.repo_listbox)
@@ -1100,6 +1114,7 @@ class pachulWindow(Adw.ApplicationWindow):
         self.btn_install = self._action_btn(
             None, tr("Install"),
             "suggested-action", "install-btn", callback=self._on_install)
+        self.btn_install.set_tooltip_text(tr('Installs every package that is ticked in the list. If AUR packages are among them, the AUR helper builds them. You can follow the progress in the terminal panel.'))
         self.btn_install.set_sensitive(False)
         start_box.append(self.btn_install)
 
@@ -1112,11 +1127,13 @@ class pachulWindow(Adw.ApplicationWindow):
         self.btn_remove = self._action_btn(
             None, tr("Uninstall"),
             "destructive-action", "remove-btn", callback=self._on_remove)
+        self.btn_remove.set_tooltip_text(tr('Removes the ticked packages from the system. By default you are asked to confirm first. Programs that depend on them may be affected, so read the confirmation carefully.'))
         self.btn_remove.set_sensitive(False)
         end_box.append(self.btn_remove)
 
         self.btn_hold = self._action_btn(
             None, tr("Ignore Updates"), callback=self._on_batch_hold)
+        self.btn_hold.set_tooltip_text(tr('Excludes the selected packages from upgrades so they stay on the version you have now. Use it again on a held package to let it update normally.'))
         self.btn_hold.set_sensitive(False)
         self.btn_hold.add_css_class("flat"); self.btn_hold.add_css_class("hold-btn")
         end_box.append(self.btn_hold)
@@ -1124,11 +1141,13 @@ class pachulWindow(Adw.ApplicationWindow):
         self.btn_upgrade_all = self._action_btn(
             None, tr("Upgrade All"),
             "suggested-action", callback=self._on_upgrade)
+        self.btn_upgrade_all.set_tooltip_text(tr('Upgrades the whole system and all packages that have a newer version. Depending on your settings a restore point is created first. Needs your password and can take a while.'))
         self.btn_upgrade_all.set_sensitive(False); self.btn_upgrade_all.set_visible(False)
         start_box.append(self.btn_upgrade_all)
 
         self.btn_check_updates = self._action_btn(
             None, tr("Check for Updates"), callback=self._on_check_updates)
+        self.btn_check_updates.set_tooltip_text(tr('Compares your installed packages with the latest package lists and marks those with a newer version, so you can see them before you upgrade.'))
         self.btn_check_updates.set_visible(False)
         end_box.append(self.btn_check_updates)
 
@@ -1426,12 +1445,14 @@ class pachulWindow(Adw.ApplicationWindow):
             else:
                 repo_icon = self._repo_icon_map.get(repo_key, "folder-symbolic")
                 installed_nav = NavRow(repo_icon, repo_key, 0, "count-badge")
+                installed_nav.set_tooltip_text(tr("Installed packages from {repo}").format(repo=repo_key))
                 self._repo_nav_rows[repo_key] = installed_nav
                 self.repo_listbox.append(installed_nav)
             new_key = f"new:{repo_key}"
             if new_key not in self._new_nav_rows:
                 icon = self._repo_icon_map.get(repo_key, "folder-symbolic")
                 row = NavRow(icon, repo_key, 0, "count-new")
+                row.set_tooltip_text(tr("Not yet installed packages from {repo}").format(repo=repo_key))
                 self.new_listbox.append(row)
                 self._new_nav_rows[new_key] = row
 
@@ -2134,6 +2155,9 @@ class pachulWindow(Adw.ApplicationWindow):
 
     def _run_terminal(self, cmd, title, on_success=None, parent=None, target_window=None,
                        on_success_with_window=None, on_finished=None):
+        # Ein Dropdown-Panel ist kein Fenster: das Hauptfenster als Eltern nehmen.
+        if parent is not None:
+            parent = parent.get_root()
         # parent defaults to the main window, but callers that are
         # themselves opening this from an already-open modal dialog (e.g.
         # Preferences) should pass that dialog instead — otherwise the

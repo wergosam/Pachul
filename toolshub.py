@@ -15,8 +15,50 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gdk
 
 import distro
+from dropdown import DropdownWindow
 from i18n import tr
 from models import make_icon
+
+
+_TIPS = {
+    'sync': 'Downloads the current package lists from all configured repositories, like running a database sync in the terminal. Do this before checking for updates so that newly released versions are found. Needs your password.',
+    'check_updates': 'Compares your installed packages with the current package lists and marks every package that has a newer version. Nothing is installed yet; you decide afterwards in the list whether to upgrade.',
+    'refresh': 'Reads the installed and available packages again and rebuilds the list on screen. Useful when you changed something outside Pachul, for example in a terminal. No password needed and nothing is changed on the system.',
+    'pkgbuild': 'Shows the build script (PKGBUILD) of the selected AUR package. AUR packages are made by users, so reading what the script downloads and runs before you install is a good safety habit.',
+    'hold': 'Pins the selected packages to their current version so normal upgrades skip them, or lifts that pin again. Handy when a newer version causes problems and you want to wait for a fix.',
+    'mark_explicit': 'Records the selected packages as ones you installed on purpose. They are then never offered for removal as orphans, even if no other package needs them.',
+    'mark_asdeps': 'Records the selected packages as having been pulled in by other packages. Once nothing needs them any more, they show up as orphans and can be cleaned up.',
+    'install_local': 'Installs a package file you downloaded yourself (.tar.gz with a PKGBUILD, .pkg.tar.*, .deb, .rpm or .flatpak). Pachul shows what is inside the file first and asks before anything is installed.',
+    'manage_repos_arch': 'Lists the repositories pacman uses and lets you edit pacman.conf directly in a text field. Be careful: a mistake there can stop updates from working. Saving needs your password.',
+    'manage_repos_other': 'Switch software sources on or off, or add new ones such as third-party repositories. Disabled sources are no longer searched for packages or updates.',
+    'rate_mirrors': 'Measures how quickly the download servers (mirrors) respond from your location and sorts your mirrorlist by speed. You can limit it to certain countries. The new list is only saved after you confirm.',
+    'tool_updates': 'Checks tools that a normal system upgrade does not cover, such as developer tools and other programs installed outside the package manager, and lets you update the ones you tick.',
+    'import_pkgs': 'Reads a saved list of package names and installs everything on it, for example to set up a new computer like the old one. You see the list first and can still cancel.',
+    'export_pkgs': 'Saves the names of the programs you installed on purpose into a text file. Keep it as a record, or use "Import Package List" later to install the same programs again.',
+    'orphans': 'Finds packages that were installed only as a dependency and are no longer needed by anything. Removing them frees disk space. Review the list before you remove, since you can remove single packages or all.',
+    'cache': 'Package downloads stay on disk after installation. This shows how much space they use and deletes the old files. Already installed programs are not affected; the files are only needed to reinstall or downgrade.',
+    'pacdiff': 'Updates sometimes leave new versions of configuration files next to yours (for example .pacnew). Here you compare both versions and decide per file whether to keep yours or use the new one.',
+    'ignored': 'Lists the packages you hold back from upgrades. You can lift the block for a single package, choose a specific older version for it, or release all of them at once.',
+    'history': 'Shows a timeline of past package changes: what was installed, upgraded or removed, and on which day. Useful to find out what changed just before something stopped working.',
+    'file_search': 'Enter a file name or path, for example a missing library, and Pachul tells you which package provides it. You can install a matching package straight from the results.',
+    'pacman_repair': 'Step-by-step repair for pacman: refresh the databases, check package integrity, reset the signature keyring or remove a stuck package. Start at the top and only use the stronger steps if the gentle ones did not help.',
+    'apt_repair': 'Repairs a stuck or broken apt/dpkg installation: finishes interrupted installs, fixes missing dependencies and cleans up. Try this when an install or upgrade fails with dependency or lock errors.',
+    'dnf_repair': 'Repairs problems with dnf and rpm: syncs with the repositories, rebuilds the RPM database and cleans caches. Try this when installs or upgrades fail for no clear reason.',
+    'zypper_repair': 'Repairs problems with zypper and rpm: verifies installed packages, rebuilds the RPM database and cleans caches. Try this when installs or upgrades fail for no clear reason.',
+    'cert_checker': "Helps when websites show certificate errors. It can reinstall the system's certificate store, check the certificates of specific domains for expiry, and list the certificates in your browser.",
+    'broken_symlinks': 'A symbolic link is a shortcut to another file. When the target is gone, the link points nowhere. This scans for such links, sorts them by how safe they are to delete, and cleans up the harmless ones.',
+    'sysinfo': 'A read-only overview of your system: operating system, kernel, hardware and package statistics. Handy to copy when you report a problem. Nothing is changed.',
+    'services_security': 'Shows failed system services and can repair them automatically, checks whether a firewall and similar protection are running, and whether SSH allows direct root login.',
+    'config_backup': 'Saves a compressed archive of important system settings (such as fstab, hostname, bootloader and package manager configuration) plus a list of installed packages. Only the five newest archives are kept.',
+}
+
+
+def _tip_text(action, desc):
+    """Ausführlicher Tooltip; unterscheidet sich bewusst vom Hilfetext der Zeile."""
+    if action == "manage_repos":
+        action = "manage_repos_arch" if distro.is_arch() else "manage_repos_other"
+    text = _TIPS.get(action)
+    return tr(text) if text else desc
 
 
 def _clean(title):
@@ -196,7 +238,7 @@ def _show_hub(win, title, entries_fn, placeholder, empty_title, searchable):
     # A real Adw.Window (like the other dialogs) instead of Adw.Dialog, so
     # it can be moved and resized freely. Its height follows the main
     # window's current height.
-    dialog = Adw.Window()
+    dialog = DropdownWindow(win, "tools" if searchable else "packages")
     dialog.set_title(title)
     win_h = win.get_height() or 780
     dialog.set_default_size(640, max(640, win_h))
@@ -211,11 +253,8 @@ def _show_hub(win, title, entries_fn, placeholder, empty_title, searchable):
 
     tv = Adw.ToolbarView()
     hdr = Adw.HeaderBar()
-    hdr.set_show_end_title_buttons(False)
-    close_btn = Gtk.Button(label=tr("Close"))
-    close_btn.add_css_class("flat")
-    close_btn.connect("clicked", lambda *_: dialog.close())
-    hdr.pack_end(close_btn)
+    hdr.set_decoration_layout(":close")
+    hdr.set_show_end_title_buttons(True)
     tv.add_top_bar(hdr)
 
     search = Gtk.SearchEntry()
@@ -255,6 +294,7 @@ def _show_hub(win, title, entries_fn, placeholder, empty_title, searchable):
             row.set_title(GLib.markup_escape_text(title))
             row.set_subtitle(GLib.markup_escape_text(desc))
             row.set_subtitle_lines(2)
+            row.set_tooltip_text(_tip_text(action, desc))
             row.set_activatable(True)
             ic = make_icon(icon, 20)
             ic.add_css_class("dim-label")

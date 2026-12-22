@@ -409,6 +409,17 @@ switch:checked slider, switch:checked:backdrop slider {
   opacity: 1;
   color: alpha(@window_fg_color, 0.85);
 }
+
+/* Tooltips: weisses Feld mit schwarzer Schrift, hell wie dunkel */
+tooltip,
+tooltip.background {
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #9a9a9a;
+}
+tooltip label {
+  color: #000000;
+}
 """
 
 # Light mode only: soft, clear colours for install / remove buttons.
@@ -443,7 +454,7 @@ button.destructive-action:active {
   background-color: #f6bcc1;
 }
 
-/* >> Hellblau: alle übrigen Text-Buttons (Schließen, Abbrechen, Neu installieren, Ignorieren …) */
+/* >> Hellblau: alle übrigen Text-Buttons (Schliessen, Abbrechen, Neu installieren, Ignorieren …) */
 button.pill-btn.flat,
 button:not(.flat):not(.circular):not(.image-button):not(.titlebutton):not(.toggle):not(.suggested-action):not(.destructive-action) {
   background-image: none;

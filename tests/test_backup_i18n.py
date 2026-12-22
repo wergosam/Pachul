@@ -21,15 +21,15 @@ def _keys():
     return sorted(keys)
 
 
-@pytest.mark.parametrize("table", ["STRINGS_DE", "STRINGS_FR", "STRINGS_IT"])
+@pytest.mark.parametrize("table", ["de", "fr", "it"])
 def test_all_backup_strings_are_translated(table):
-    tbl = getattr(i18n, table)
+    tbl = i18n.load_table(table)
     missing = [k for k in _keys() if k not in tbl]
     assert missing == []
 
 
 def test_translations_keep_placeholders():
     fmt = lambda t: sorted(re.findall(r"\{[a-z]+\}", t))
-    for table in (i18n.STRINGS_DE, i18n.STRINGS_FR, i18n.STRINGS_IT):
+    for table in map(i18n.load_table, ("de", "fr", "it")):
         for key in _keys():
             assert fmt(table[key]) == fmt(key), key

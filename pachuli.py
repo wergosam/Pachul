@@ -150,7 +150,7 @@ def validate_pkg_name(pkg: str) -> str:
     (builddir / pkg) oder eines Subprocess-Arguments verwendet wird.
     Pacman-Paketnamen bestehen laut Namenskonvention nur aus
     Kleinbuchstaben, Ziffern und @.,_+- ; wir sind hier etwas
-    großzügiger (auch Großbuchstaben erlaubt), aber blocken klar
+    grosszügiger (auch Grossbuchstaben erlaubt), aber blocken klar
     gefährliche Zeichen wie '/', '..', Leerzeichen, Shell-Metazeichen."""
     if not pkg or not re.match(r"^[\w.+-]+$", pkg) or ".." in pkg:
         die(f"ungültiger Paketname: '{pkg}'")
@@ -163,7 +163,7 @@ def parse_selection(text: str, count: int) -> set[int]:
     Unterstützt (jeweils durch Leerzeichen oder Kommas getrennt):
       - einzelne Nummern:        "1 3 5"
       - Bereiche:                "1-3"
-      - Ausschlüsse (^):         "^4"          -> alles außer 4
+      - Ausschlüsse (^):         "^4"          -> alles ausser 4
       - Kombinationen:           "1-6 ^3"      -> 1-6 ohne 3
       - "all"                    -> alle Treffer
       - leere Eingabe            -> keine Auswahl (Abbruch für diese Suche)
@@ -490,7 +490,7 @@ def _session_recv_request(conn: socket.socket) -> tuple[dict, list[int]]:
             raise ValueError("Anfrage zu kurz")
         (length,) = struct.unpack(">I", data[:4])
         if length > (1 << 22):
-            raise ValueError("Anfrage zu groß")
+            raise ValueError("Anfrage zu gross")
         buf = data[4:]
         while len(buf) < length:
             chunk = conn.recv(65536)
@@ -1028,7 +1028,7 @@ class AurClient:
         """Name des AUR-Git-Repos (pkgbase), aus dem `package` gebaut wird.
 
         Split-Pakete (z.B. shelly-bin + shelly-flatpak-backend-bin) werden
-        aus EINEM Repo gebaut, das nur nach der Paketbasis heißt. Fragt man
+        aus EINEM Repo gebaut, das nur nach der Paketbasis heisst. Fragt man
         das AUR nach dem Repo eines der anderen Paketnamen, liefert es ein
         leeres Repo statt eines Fehlers. Ist die Basis nicht ermittelbar
         (offline, API-Fehler), wird der Paketname selbst zurückgegeben."""
@@ -2059,7 +2059,7 @@ class Pachuli:
 
     def _removal_is_safe(self, pkg: str) -> bool:
         """True, wenn pacman `pkg` ohne Abhängigkeitsbruch entfernen könnte
-        (Simulation via `pacman -Rp`; installiert muss es außerdem sein)."""
+        (Simulation via `pacman -Rp`; installiert muss es ausserdem sein)."""
         if subprocess.run(["pacman", "-Qq", pkg], capture_output=True).returncode != 0:
             return False
         res = subprocess.run(["pacman", "-Rp", pkg], capture_output=True,
@@ -2104,7 +2104,7 @@ class Pachuli:
 
             # Nicht auflösbare Abhängigkeiten: Paket bei diesem Upgrade
             # überspringen (bleibt auf der installierten Version, wird beim
-            # nächsten Upgrade erneut versucht, sobald das Repo aufschließt).
+            # nächsten Upgrade erneut versucht, sobald das Repo aufschliesst).
             if blocked:
                 msg("Pakete mit nicht auflösbaren Abhängigkeiten:", Colors.YELLOW, self.opts.quiet)
                 for pkg in blocked:
@@ -2456,7 +2456,7 @@ class Pachuli:
 
     def _find_provider(self, pkg: str) -> str | None:
         """Findet ein installiertes Paket, das `pkg` über 'Provides' bereitstellt,
-        aber ANDERS heißt (z.B. 'pikaur-git' stellt 'pikaur' bereit). Ohne diese
+        aber ANDERS heisst (z.B. 'pikaur-git' stellt 'pikaur' bereit). Ohne diese
         Prüfung würde `pacman -S pikaur --needed` fälschlich als "bereits erfüllt"
         übersprungen und weiterhin 'pikaur-git' behalten."""
         result = subprocess.run(["pacman", "-Qi"], capture_output=True, text=True)
@@ -2776,7 +2776,7 @@ def check_requirements() -> None:
 # --------------------------------------------------------------------------
 #
 # Statt einzelner argparse-Flags wie -s/-u/-i/-c/-r übernimmt pachuli hier
-# das Parsing-Modell von pacman/yay: genau EINE Großbuchstaben-Operation
+# das Parsing-Modell von pacman/yay: genau EINE Grossbuchstaben-Operation
 # (-S = Sync/Install, -R = Remove, -Q = Query) plus optionale, stapelbare
 # Kleinbuchstaben-Modifikatoren, z.B.:
 #
@@ -2818,7 +2818,7 @@ SHORT_CHARS = set("SRQYUsuynagvdqNicp")
 USAGE = """usage: pachuli {-S | -R | -Q | -Y} [optionen] [ziel ...]
        pachuli <begriff ...>   (bare-modus, siehe unten)
 
-operationen (genau eine erforderlich, außer im bare-modus):
+operationen (genau eine erforderlich, ausser im bare-modus):
   -S            Sync: Pakete suchen/installieren/aktualisieren/Info/Cache leeren
   -R            Remove: Pakete entfernen
   -Q            Query: Modifikatoren 'u' (Updates) oder 'i'/'ii' (Info)
@@ -2973,7 +2973,7 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
     operations = cli_flags & {"S", "R", "Q", "Y", "U"}
     if len(operations) == 0:
         if packages:
-            # Bare-Modus, analog zu `yay <begriff>`: Suche + anschließende
+            # Bare-Modus, analog zu `yay <begriff>`: Suche + anschliessende
             # interaktive Auswahl der zu installierenden Pakete per Nummer.
             return ParsedArgs(
                 action="combined",
@@ -3005,7 +3005,7 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
         if "u" in cli_flags or "y" in cli_flags:
             modes.append("u")
         if len(modes) > 1:
-            die("die Modifikatoren s/u/i/c/p (Suche/Update/Info/Cache-Clean/PKGBUILD) schließen sich bei -S gegenseitig aus")
+            die("die Modifikatoren s/u/i/c/p (Suche/Update/Info/Cache-Clean/PKGBUILD) schliessen sich bei -S gegenseitig aus")
         if "s" in cli_flags:
             action = "search"
         elif "i" in cli_flags:
@@ -3022,7 +3022,7 @@ def parse_pachuli_args(argv: list[str]) -> ParsedArgs:
         action = "remove"
     elif operation == "Q":
         if "u" in cli_flags and "i" in cli_flags:
-            die("-Qu und -Qi/-Qii schließen sich gegenseitig aus")
+            die("-Qu und -Qi/-Qii schliessen sich gegenseitig aus")
         if "i" in cli_flags:
             action = "query_info"
         elif "u" in cli_flags:

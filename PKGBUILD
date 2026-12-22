@@ -4,7 +4,7 @@
 # URL: https://github.com/wergosam/Pachul
 
 pkgname=pachul
-pkgver=2.4.2
+pkgver=2.4.3
 pkgrel=1
 pkgdesc="A modern, graphical Pacman/AUR front end for Arch Linux built with GTK4 and libadwaita"
 arch=('any')
@@ -77,7 +77,11 @@ package() {
     install -m644 app.py backend.py dialogs.py distro.py i18n.py icons.py \
         localpkg.py models.py notifier.py pkgmanager.py pkgmanager_native.py \
         styles.py toolshub.py tray.py window.py snapbridge.py \
-        backupdialog.py rsyncbackup.py "$pkgdir/usr/share/$pkgname/"
+        backupdialog.py rsyncbackup.py dropdown.py "$pkgdir/usr/share/$pkgname/"
+
+    # Sprachdateien (i18n.py liest sie aus lang/ neben sich)
+    install -d "$pkgdir/usr/share/$pkgname/lang"
+    install -m644 lang/*.json "$pkgdir/usr/share/$pkgname/lang/"
 
     # Master-SVG-Icon liegt laut app.py direkt neben den Modulen
     install -m644 io.github.wergosam.pachul.svg "$pkgdir/usr/share/$pkgname/"

@@ -121,6 +121,12 @@ class Profile:
     schedule: str = ""                  # "" | hourly | daily | weekly | monthly
     delete_excluded: bool = False       # nur mirror: übersprungene Elemente auch aus dem Backup löschen
 
+    short_paths: bool = False           # Quelle direkt ins Ziel (…/manjaro statt …/home/manjaro)
+    safe_links: bool = False            # rsync --safe-links
+    skip_owner: bool = False            # rsync --no-owner --no-group (wie -rlptD)
+    list_files: bool = False            # rsync -v
+    write_log: bool = False             # rsync --log-file
+
     @classmethod
     def from_dict(cls, name, data):
         known = {k: v for k, v in (data or {}).items() if k in cls.__dataclass_fields__ and k != "name"}
@@ -178,6 +184,10 @@ def validate_profile(p):
         errors.append(tr("The number of backups to keep must be between 1 and 999."))
     if not isinstance(p.bwlimit_kbps, int) or p.bwlimit_kbps < 0:
         errors.append(tr("The speed limit must be 0 (unlimited) or higher."))
+    if p.short_paths:
+        names = [os.path.basename(os.path.normpath(s)) for s in p.sources]
+        if "" in names or len(set(names)) != len(names):
+            errors.append(tr("Without the full path, every source needs its own folder or file name."))
     if p.schedule not in SCHEDULES:
         errors.append(tr("Unknown schedule."))
     if p.schedule and p.as_root:
@@ -445,6 +455,38 @@ def rsync_available():
     return shutil.which("rsync") is not None
 
 
+def _rel(p, path):
+    """Wo ein Quellpfad innerhalb des Backups liegt."""
+    path = os.path.normpath(path)
+    if p.short_paths:
+        for src in map(os.path.normpath, p.sources):
+            if path == src or path.startswith(src.rstrip("/") + "/"):
+                return os.path.relpath(path, os.path.dirname(src))
+    return path.lstrip("/")
+
+
+def _source_arg(p, src):
+    """Mit -R zählt nur der Pfad nach „/./“."""
+    if not p.short_paths:
+        return src
+    head, tail = os.path.split(os.path.normpath(src))
+    return f"{head.rstrip('/')}/./{tail}"
+
+
+def _exclude_for(p, pattern):
+    """Verankerte Muster an die verkürzte Ordnerstruktur anpassen."""
+    if p.short_paths and pattern.startswith("/"):
+        for src in p.sources:
+            parent = folder_exclude(os.path.dirname(os.path.normpath(src))).rstrip("/")
+            if parent and pattern.startswith(parent + "/"):
+                return pattern[len(parent):]
+    return pattern
+
+
+def log_file(name):
+    return STATE_DIR / f"{name}.log"
+
+
 def _common_args(p, tty):
     args = ["rsync", "-aR", "--human-readable", "--info=stats2" + (",progress2" if tty else "")]
     if p.one_file_system:
@@ -457,7 +499,11 @@ def _common_args(p, tty):
         # Die Markierung des Zielordners darf nie gelöscht werden (sie ist „versteckt“).
         # Schutzregeln müssen vor den Ausschlüssen stehen: die erste passende Regel gilt.
         args.append(f"--filter=P /{MARKER}")
-    args += [f"--exclude={pat}" for pat in p.excludes if pat.strip()]
+    if p.safe_links:
+        args.append("--safe-links")
+    if p.skip_owner:
+        args += ["--no-owner", "--no-group"]
+    args += [f"--exclude={_exclude_for(p, pat)}" for pat in p.excludes if pat.strip()]
     return args
 
 
@@ -478,7 +524,12 @@ def build_backup_cmd(p, target, link_dest=None, dry_run=False, tty=False):
             args.append(f"--link-dest={link_dest}")
     if dry_run:
         args += ["-n", "--itemize-changes"]
-    return args + ["--"] + list(p.sources) + [str(target).rstrip("/") + "/"]
+    else:
+        if p.list_files:
+            args.append("-v")
+        if p.write_log:
+            args.append(f"--log-file={log_file(p.name)}")
+    return args + ["--"] + [_source_arg(p, s) for s in p.sources] + [str(target).rstrip("/") + "/"]
 
 
 def build_restore_cmds(p, snapshot_path, only=None, to=None, dry_run=False, undo_dir=None, tty=False):
@@ -500,7 +551,7 @@ def build_restore_cmds(p, snapshot_path, only=None, to=None, dry_run=False, undo
         only = os.path.normpath(only)
         if not any(only == s or only.startswith(s.rstrip("/") + "/") for s in p.sources):
             raise ValueError(tr("{path} is not part of this backup profile.").format(path=only))
-        rel = only.lstrip("/")
+        rel = _rel(p, only)
         in_snap = os.path.join(snap, rel)
         is_dir = os.path.isdir(in_snap) and not os.path.islink(in_snap)
         if to:
@@ -514,7 +565,7 @@ def build_restore_cmds(p, snapshot_path, only=None, to=None, dry_run=False, undo
         return cmds
 
     for src in p.sources:
-        rel = os.path.normpath(src).lstrip("/")
+        rel = _rel(p, src)
         in_snap = os.path.join(snap, rel)
         is_dir = os.path.isdir(in_snap) and not os.path.islink(in_snap)
         suffix = "/" if is_dir else ""
@@ -726,7 +777,12 @@ def _run_locked(p, dry_run, adopt, quiet, tty, space_check=True, check_only=Fals
         if not fits:
             return EXIT_ERROR
     cmd = build_backup_cmd(p, target, link_dest=link_dest, dry_run=dry_run, tty=tty)
+    if p.write_log and not dry_run:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        _say(tr("Log file: {path}").format(path=log_file(p.name)), quiet)
     rc = _run(cmd)
+    if p.write_log and not dry_run and log_file(p.name).exists():
+        _give_to_user(log_file(p.name))
 
     if dry_run:
         _say(tr("Test run finished — nothing was changed."), quiet)

@@ -252,7 +252,7 @@ class PackageDelegate(QStyledItemDelegate):
 # ─── Dialogs ─────────────────────────────────────────────────────────────────
 
 def _close_button(dlg):
-    b = button("Schließen", "flat")
+    b = button("Schliessen", "flat")
     b.clicked.connect(dlg.close)
     dlg.header.pack_start(b)
 
@@ -323,7 +323,7 @@ def preferences_dialog(parent):
     _close_button(dlg)
     page = PreferencesPage()
 
-    g = Group("Erscheinungsbild", "Der Look folgt standardmäßig dem System.")
+    g = Group("Erscheinungsbild", "Der Look folgt standardmässig dem System.")
     mode = ComboRow("Farbschema", "", ["Wie das System", "Hell", "Dunkel"])
     mode.combo.setCurrentIndex({"auto": 0, "light": 1, "dark": 2}.get(theme._state["mode"], 0))
     mode.changed.connect(lambda i: theme.set_mode(["auto", "light", "dark"][i]))
@@ -335,7 +335,7 @@ def preferences_dialog(parent):
     page.add(g)
 
     g = Group("Updates")
-    g.add(SwitchRow("Hintergrund-Benachrichtigungen", "Regelmäßig auf neue Updates prüfen", True))
+    g.add(SwitchRow("Hintergrund-Benachrichtigungen", "Regelmässig auf neue Updates prüfen", True))
     g.add(SwitchRow("Snapshot vor System-Upgrade", "Timeshift oder Snapper, falls vorhanden", False))
     g.add(ComboRow("Prüfintervall", "", ["30 Minuten", "1 Stunde", "6 Stunden", "Täglich"]))
     page.add(g)
@@ -437,7 +437,7 @@ class DetailPanel(Panel):
 
         self.info = Group("Informationen")
         self.rows = {}
-        for key in ("Version", "Repository", "Download-Größe", "Installierte Größe",
+        for key in ("Version", "Repository", "Download-Grösse", "Installierte Grösse",
                     "Lizenz", "Webseite"):
             r = Row(key, "–", activatable=(key == "Webseite"))
             if key == "Webseite":
@@ -476,8 +476,8 @@ class DetailPanel(Panel):
         self.btn_more.setEnabled(installed)
         self.rows["Version"].set_subtitle(ver)
         self.rows["Repository"].set_subtitle(repo)
-        self.rows["Download-Größe"].set_subtitle("4,2 MiB")
-        self.rows["Installierte Größe"].set_subtitle("17,8 MiB")
+        self.rows["Download-Grösse"].set_subtitle("4,2 MiB")
+        self.rows["Installierte Grösse"].set_subtitle("17,8 MiB")
         self.rows["Lizenz"].set_subtitle("GPL-2.0-or-later")
         self.rows["Webseite"].set_subtitle(f"https://example.org/{name}")
         self.banner.set_revealed(repo in ("aur", "chaotic-aur") and status == "update")

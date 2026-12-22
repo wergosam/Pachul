@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     delete_cmd = sub.add_parser("delete", help="Einen Snapshot anhand von ID oder Name löschen (Timeshift: Zeitstempel-Name)")
     delete_cmd.add_argument("target", help="Snapshot-ID oder Name")
 
-    prune_cmd = sub.add_parser("prune", help="Alte Snapshots gemäß Aufbewahrungszahl bereinigen")
+    prune_cmd = sub.add_parser("prune", help="Alte Snapshots gemäss Aufbewahrungszahl bereinigen")
     prune_cmd.add_argument(
         "--keep",
         type=int,
